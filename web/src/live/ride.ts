@@ -9,7 +9,7 @@ import { height as fmtHeight, METRIC } from '../../../shared/units.ts';
  * is ridden along its longest line.
  */
 interface Pt { x: number; n: number; y: number; s: number }
-interface Rig { follow: (() => THREE.Vector3 | null) | null; startFollow(fn: () => THREE.Vector3 | null): void; goal: { dist: number; tilt: number; az: number }; pose: { az: number } }
+interface Rig { follow: (() => THREE.Vector3 | null) | null; startFollow(fn: () => THREE.Vector3 | null): void; goal: { dist: number; tilt: number; az: number }; pose: { az: number; dist: number } }
 
 /** a steady trail pace, metres per second (about 12.5 km/h, 7.8 mph) */
 const PACE = 3.5;
@@ -17,7 +17,7 @@ const SPEEDS = [1, 3, 8];
 
 export class TrailRide {
   active = false; private rev = false; private paused = false; private speed = 3; private path: Pt[] = []; private s = 0; private trail = -1; private name = '';
-  private marker: THREE.Points | null = null; private bar: HTMLElement | null = null; private barT = 0; private climbAt: number[] = [];
+  private marker: THREE.Group | null = null; private wheels: THREE.Object3D[] = []; private hd = 0; private lean = 0; private bar: HTMLElement | null = null; private barT = 0; private climbAt: number[] = [];
   constructor(private scene: THREE.Scene, private rig: Rig, private height: (x: number, z: number) => number, private trails: Trails) {}
 
   /** Ride trail i from its start (or from its end, reversed). */
@@ -31,12 +31,12 @@ export class TrailRide {
     if (P.length < 2) return;
     this.climbAt = [0]; for (let k = 1; k < P.length; k++) this.climbAt.push(this.climbAt[k - 1] + Math.max(0, P[k].y - P[k - 1].y));
     this.path = P; this.s = 0; this.trail = i; this.rev = reverse; this.name = t.n; this.active = true; this.paused = false;
-    this.marker = this.dot(); this.scene.add(this.marker); this.follow(); this.drawBar(true);
+    this.marker = this.rider(); this.scene.add(this.marker); this.hd = this.heading(0); this.follow(); this.drawBar(true);
   }
 
   /** End the ride; `release` hands the camera back. */
   stop(release = true) {
-    if (this.marker) { this.scene.remove(this.marker); this.marker.geometry.dispose(); (this.marker.material as THREE.Material).dispose(); this.marker = null; }
+    if (this.marker) { this.scene.remove(this.marker); this.marker.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.marker = null; this.wheels = []; }
     this.bar?.remove(); this.bar = null; if (release && this.active) this.rig.follow = null; this.active = false; this.path = [];
   }
 
@@ -48,7 +48,11 @@ export class TrailRide {
     if (!this.paused) { this.s = Math.min(end, this.s + Math.min(dt, 0.1) * PACE * this.speed); if (this.s >= end) { this.paused = true; this.drawBar(true); }
       const a = this.at(this.s - 15), b = this.at(this.s + 35), hd = (Math.atan2(b.x - a.x, b.n - a.n) * 180) / Math.PI;
       this.rig.goal.az = this.rig.pose.az + ((((hd - this.rig.pose.az) % 360) + 540) % 360) - 180; }
-    const p = this.at(this.s); (this.marker!.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, p.x, p.y + 1.5, -p.n); this.marker!.geometry.getAttribute('position').needsUpdate = true;
+    // the rider faces along the trail just ahead, leans into turns, and its wheels turn with the distance ridden
+    const p = this.at(this.s), want = this.heading(this.s), dh = ((((want - this.hd) % 360) + 540) % 360) - 180, k = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
+    this.hd += dh * k; const rate = this.paused ? 0 : dh * 6 * (PACE * this.speed) / 4; this.lean += (Math.max(-22, Math.min(22, rate * 0.35)) - this.lean) * k;
+    const g = this.marker!; g.position.set(p.x, p.y + 0.15, -p.n); g.rotation.set(0, (-this.hd * Math.PI) / 180, (-this.lean * Math.PI) / 180, 'YXZ');
+    g.scale.setScalar(Math.max(1, Math.min(6, this.rig.pose.dist / 55))); for (const w of this.wheels) w.rotation.x = -this.s / 0.33;
     if (performance.now() - this.barT > 250) this.drawBar(false);
   }
 
@@ -65,12 +69,33 @@ export class TrailRide {
     this.rig.goal.dist = 170; this.rig.goal.tilt = 24;
   }
 
-  private dot(): THREE.Points {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
-    g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.fillStyle = '#1f1a14'; g.fill(); g.beginPath(); g.arc(32, 32, 15, 0, Math.PI * 2); g.fillStyle = '#fff6dc'; g.fill();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)), new THREE.PointsMaterial({ map: t, size: 18, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false }));
-    m.renderOrder = 49; m.frustumCulled = false; return m;
+  /** Compass bearing of the trail around `s` metres along. */
+  private heading(s: number) { const a = this.at(s), b = this.at(s + 8); return (Math.atan2(b.x - a.x, b.n - a.n) * 180) / Math.PI; }
+
+  /**
+   * A small low-poly rider on a bike, in metres, facing -z (north before turning). Unlit flat colours; drawn over the
+   * scene so trees and hills never hide it, in an order that reads from behind, where the camera rides.
+   */
+  private rider(): THREE.Group {
+    const G = new THREE.Group(), up = new THREE.Vector3(0, 1, 0);
+    const mat = (c: string, order: number) => Object.assign(new THREE.MeshBasicMaterial({ color: new THREE.Color(c), depthTest: false, depthWrite: false }), { userData: { order } });
+    const add = (geo: THREE.BufferGeometry, m: THREE.MeshBasicMaterial, at?: THREE.Vector3) => { const o = new THREE.Mesh(geo, m); if (at) o.position.copy(at); o.renderOrder = 49 + m.userData.order; o.frustumCulled = false; G.add(o); return o; };
+    const bar = (a: number[], b: number[], r: number, m: THREE.MeshBasicMaterial) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const o = add(new THREE.CylinderGeometry(r, r, d.length(), 6), m, A.clone().add(B).multiplyScalar(0.5)); o.quaternion.setFromUnitVectors(up, d.normalize()); return o; };
+    const BIKE = '#2a2622', JERSEY = '#c4703f', SHORTS = '#3b2f2f', SKIN = '#d9b48f', HELMET = '#f4efe1';
+    const front = mat(BIKE, 0), arms = mat(JERSEY, 1), bike = mat(BIKE, 2), legs = mat(SHORTS, 3), torso = mat(JERSEY, 4), head = mat(HELMET, 5), hands = mat(SKIN, 1);
+    // wheels, across the bike's length (axle along x)
+    for (const [z, m] of [[-0.55, front], [0.55, bike]] as const) { const w = new THREE.Group(); w.position.set(0, 0.33, z); const t = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 6, 18), m); t.rotation.y = Math.PI / 2; t.renderOrder = 49 + m.userData.order; t.frustumCulled = false; w.add(t);
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.03), m); sp.renderOrder = t.renderOrder; sp.frustumCulled = false; w.add(sp); G.add(w); this.wheels.push(w); }
+    // frame and fork, bars
+    bar([0, 0.33, 0.55], [0, 0.5, 0.05], 0.03, bike); bar([0, 0.5, 0.05], [0, 0.82, 0.3], 0.03, bike); bar([0, 0.5, 0.05], [0, 0.78, -0.38], 0.035, bike);
+    bar([0, 0.82, 0.3], [0, 0.78, -0.38], 0.03, bike); bar([0, 0.33, -0.55], [0, 0.95, -0.42], 0.03, front); bar([-0.33, 0.98, -0.42], [0.33, 0.98, -0.42], 0.022, front);
+    // rider: legs to the pedals, body leaning forward, arms to the bars, helmet
+    bar([-0.11, 0.92, 0.27], [-0.13, 0.42, 0.02], 0.06, legs); bar([0.11, 0.92, 0.27], [0.13, 0.55, 0.12], 0.06, legs);
+    bar([0, 0.92, 0.27], [0, 1.4, -0.12], 0.14, torso);
+    bar([-0.18, 1.36, -0.1], [-0.28, 1.0, -0.42], 0.045, arms); bar([0.18, 1.36, -0.1], [0.28, 1.0, -0.42], 0.045, arms);
+    add(new THREE.SphereGeometry(0.05, 6, 4), hands, new THREE.Vector3(-0.29, 0.98, -0.43)); add(new THREE.SphereGeometry(0.05, 6, 4), hands, new THREE.Vector3(0.29, 0.98, -0.43));
+    add(new THREE.SphereGeometry(0.075, 8, 6), mat(SKIN, 5), new THREE.Vector3(0, 1.5, -0.24)); const hm = add(new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), head, new THREE.Vector3(0, 1.54, -0.22)); hm.scale.set(1, 0.9, 1.25);
+    G.rotation.order = 'YXZ'; return G;
   }
 
   private dist(m: number) { return METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.34).toFixed(1)} mi`; }
