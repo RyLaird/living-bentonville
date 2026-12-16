@@ -26,7 +26,7 @@ the map; OZ is for checking until its use is agreed.
 
 - [ ] **LiDAR ground (testing)**: `LIDAR=1` bake with USGS 3DEP 2 m ground models (2015 Benton County survey) on the
       10 m grid; worldwide elevation only in gaps. Baked into its own folder to compare (`TILES_DIR=.geo/lidar-map`).
-      Keep or revert after a look.
+      Looked at Dec 16: better, more detailed, higher hills; some artifacts remain. Keeping it.
 - [ ] Climb and descent from the 2 m LiDAR at bake time, written into each trail (the card would prefer it)
 - [ ] Real tree canopy from LiDAR height above ground (as Boston does), so Slaughter Pen and Coler stand in real woods
 - [ ] Newer Arkansas LiDAR (2023 onward) when it reaches the Planetary Computer or via the USGS National Map
