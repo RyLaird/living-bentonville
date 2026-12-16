@@ -9,8 +9,7 @@ and say how.
       live Boston site, so the engine's own level-of-detail swap); anything that stays after loading is likely the coarse
       worldwide elevation. LiDAR bake (Dec 16): improved, more detail and truer hills, but some artifacts remain: so the
       rest is likely the engine's tile and road drape, not the ground data. Next: note where and at what zoom they show.
-- [ ] Climb figures run low on rolling singletrack (coarse worldwide elevation). Compare a few trails with Strava; should
-      improve with the LiDAR bake.
+- [ ] Climb figures: now measured from the 2 m LiDAR at bake. Compare a few trails with Strava and note the gap here.
 
 ## Fixed
 

@@ -101,6 +101,8 @@ def load(name):
 
 
 merged = load('trails_merged.geojson')
+cf = os.path.join(GEO, 'trail_climb.json')
+climb_of = json.load(open(cf, encoding='utf8')) if os.path.exists(cf) else {}  # trail id -> [climb, descent, high, low] from LiDAR
 trail_imba = {t['id']: t['properties'].get('imba', '') for t in merged}
 one_way = {}  # trail id -> True when any of its pieces is tagged one-way for bikes in OpenStreetMap
 lines = {lid: [] for lid, *_ in LAYERS}
@@ -228,8 +230,9 @@ for t in merged:
         continue
     e = {'n': tp['name'], 'kind': tp['kind'], 'km': tp['km'], 'layer': layer_of(tp['kind'], tp.get('imba', '')), 'lines': ls}
     for k, v in (('sys', LABEL_AS.get(tp.get('system', ''), tp.get('system', ''))), ('imba', tp.get('imba', '')), ('surf', tp.get('surface', '')),
-                 ('osm', (tp.get('osm_ways') or [None])[0]), ('oneway', 'yes' if one_way.get(tp['id']) else '')):
-        if v:
+                 ('osm', (tp.get('osm_ways') or [None])[0]), ('oneway', 'yes' if one_way.get(tp['id']) else ''),
+                 ('up', (climb_of.get(tp['id']) or [None])[0]), ('down', (climb_of.get(tp['id']) or [None, None])[1])):
+        if v or (k in ('up', 'down') and v == 0):
             e[k] = v
     pick.append(e)
 body = json.dumps({'v': 1, 'trails': pick}, separators=(',', ':')).encode()

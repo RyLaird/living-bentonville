@@ -8,7 +8,7 @@ import { LAYERS } from './layers.ts';
  * A trail is picked by the ground point under the pointer, from a grid of its segments; only trails whose overlay layer is
  * on can be picked. The selected trail is drawn again, brighter and wider, over the rest. Quiet in a city without trails.
  */
-export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][] }
+export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][]; /** climb and descent in metres measured at bake (from LiDAR), when the city has them */ up?: number; down?: number }
 export interface TrailStats { climb: number; descent: number }
 
 const CELL = 100;
@@ -49,11 +49,12 @@ export class Trails {
     const t = this.list[i]; if (!t?.lines.length) return null; const s = t.lines.reduce((a, b) => (b.length > a.length ? b : a)); const k = Math.floor(s.length / 4) * 2; return [s[k], -s[k + 1]];
   }
 
-  /** Climb and descent along the trail, from the terrain every 10 m. Estimated: as good as the city's ground model. */
-  stats(i: number): TrailStats {
-    const have = this.stat.get(i); if (have) return have; let climb = 0, descent = 0;
+  /** Climb and descent along the trail: as measured at bake when the city has them, else from the map's ground every 10 m. */
+  stats(i: number): TrailStats & { measured: boolean } {
+    const t = this.list[i]; if (t && typeof t.up === 'number' && typeof t.down === 'number') return { climb: t.up, descent: t.down, measured: true };
+    const have = this.stat.get(i); if (have) return { ...have, measured: false }; let climb = 0, descent = 0;
     for (const s of this.list[i]?.lines ?? []) { let prev: number | null = null; for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 10)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const x = s[k] + ((s[k + 2] - s[k]) * j) / m, n = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m, y = this.height(x, -n); if (prev != null) { if (y > prev) climb += y - prev; else descent += prev - y; } prev = y; } } }
-    const r = { climb, descent }; this.stat.set(i, r); return r;
+    const r = { climb, descent }; this.stat.set(i, r); return { ...r, measured: false };
   }
 
   /** Draw one trail brighter and wider over the rest, or none. */

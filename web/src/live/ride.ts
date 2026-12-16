@@ -30,6 +30,8 @@ export class TrailRide {
       for (let j = k === 0 ? 0 : 1; j <= m; j++) { const x = x0 + ((x1 - x0) * j) / m, n = n0 + ((n1 - n0) * j) / m; if (P.length) s += Math.hypot(x - P[P.length - 1].x, n - P[P.length - 1].n); P.push({ x, n, y: this.height(x, -n), s }); } }
     if (P.length < 2) return;
     this.climbAt = [0]; for (let k = 1; k < P.length; k++) this.climbAt.push(this.climbAt[k - 1] + Math.max(0, P[k].y - P[k - 1].y));
+    // when the trail's climb was measured at bake (LiDAR), the bar's running figure is scaled to end on it
+    const want = reverse ? t.down : t.up, got = this.climbAt[P.length - 1]; if (typeof want === 'number' && got > 0) this.climbAt = this.climbAt.map((c) => (c * want) / got);
     this.path = P; this.s = 0; this.trail = i; this.rev = reverse; this.name = t.n; this.active = true; this.paused = false;
     this.marker = this.rider(); this.scene.add(this.marker); this.hd = this.heading(0); this.follow(); this.drawBar(true);
   }

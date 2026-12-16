@@ -122,7 +122,7 @@ export class App {
         this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', t.oneway ? 'Yes, ride it one way' : null)].filter(Boolean) as Node[])),
       this.hooks.ride ? h('div', { class: 'acts' }, h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail')) : null,
       t.osm ? h('p', {}, h('a', { href: `https://www.openstreetmap.org/way/${t.osm}`, target: '_blank', rel: 'noopener' }, 'This trail on OpenStreetMap')) : null,
-      h('p', { class: 'quiet' }, 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];
+      h('p', { class: 'quiet' }, st.measured ? 'Trail data © OpenStreetMap contributors. Climb from the USGS LiDAR survey, counted like a GPS app.' : 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];
   }
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] {
     if (s.t === 'place') return [h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
