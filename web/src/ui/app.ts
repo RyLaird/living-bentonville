@@ -88,7 +88,7 @@ export class App {
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
     const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
-    const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
+    this.panel.classList.toggle('wide', s.t === 'intent' && s.id === 'weather'); const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
   private xbtn() { return h('button', { class: 'x', 'aria-label': 'Close', onclick: () => this.select(null) }, svg(I.x, 14)); }
@@ -142,15 +142,18 @@ export class App {
     const rain = (mm: number) => (mm < 0.3 ? 'dry' : METRIC ? `${Math.round(mm)} mm` : `${(mm / 25.4).toFixed(2)} in`);
     // lower is better for riding: rain chance and amount, wind, and distance from a comfortable high (about 18 °C)
     const score = (d: any) => (d.rainPct ?? 0) * 0.6 + Math.min(d.rainMm ?? 0, 20) * 3 + Math.max(0, (d.windMps ?? 0) - 6) * 4 + Math.abs((d.hiC ?? 18) - 18) * 1.2;
+    // a good riding day: little chance of rain and little of it, wind under about 20 mph, a high neither freezing nor sweltering
+    const good = (d: any) => (d.rainPct ?? 0) < 35 && (d.rainMm ?? 0) < 1 && (d.windMps ?? 0) < 9 && (d.hiC ?? 18) >= 4 && (d.hiC ?? 18) <= 32;
     const best = (ds: any[]) => ds.reduce((a, b) => (score(b) < score(a) ? b : a), ds[0]), wkd = days.filter((d) => ['Sat', 'Sun'].includes(wd(d.t))), wet = days.filter((d) => (d.rainMm ?? 0) >= 2.5);
-    const b = best(days), bw = wkd.length ? best(wkd) : null;
-    const said = [wet.length ? `Rain ${wet.map((d) => wd(d.t)).join(', ')}.` : 'No real rain in the next week.', `Best riding day: ${long(b.t)}${bw && bw !== b ? `; at the weekend, ${long(bw.t)}` : ''}.`].join(' ');
+    const b = best(days), bw = wkd.length ? best(wkd) : null, goods = days.filter(good), name = (d: any) => (d === days[0] ? 'today' : wd(d.t));
+    const said = [wet.length ? `Rain ${wet.map(name).join(', ')}.` : 'No real rain in the next week.',
+      goods.length ? `Good riding days: ${goods.map(name).join(', ')}. Best: ${b === days[0] ? 'today' : long(b.t)}${bw && bw !== b && good(bw) ? `; at the weekend, ${long(bw.t)}` : ''}.` : `No ideal days ahead; the best of them: ${b === days[0] ? 'today' : long(b.t)}.`].join(' ');
     return [
-      h('div', { class: 'wk' }, ...days.map((d, i) => h('div', { class: 'wd' + (['Sat', 'Sun'].includes(wd(d.t)) ? ' we' : '') + (d === b ? ' best' : '') },
+      h('div', { class: 'wk' }, ...days.map((d, i) => h('div', { class: 'wd' + (['Sat', 'Sun'].includes(wd(d.t)) ? ' we' : '') + (good(d) ? ' good' : '') + (d === b ? ' best' : '') },
         h('b', {}, i === 0 ? 'Today' : wd(d.t)), h('span', {}, word(d.code ?? 0)), h('span', {}, `${d.hiC != null ? temp(d.hiC) : '–'} / ${d.loC != null ? temp(d.loC) : '–'}`),
         h('span', { class: (d.rainMm ?? 0) >= 0.3 ? 'rain' : '' }, rain(d.rainMm ?? 0) + (d.rainPct != null && (d.rainMm ?? 0) >= 0.3 ? ` · ${Math.round(d.rainPct)}%` : '')), h('span', {}, d.windMps != null ? speed(d.windMps) : '')))),
       h('p', {}, said),
-      h('p', { class: 'quiet' }, `Weekend days are marked. ${f?.source ?? 'Open-Meteo forecast'}, a model for the centre of town: the woods can be cooler and stay wet longer. Trail dryness by system is coming later.`)];
+      h('p', { class: 'quiet' }, `Weekend days are outlined, good riding days tinted, the best filled. ${f?.source ?? 'Open-Meteo forecast'}, a model for the centre of town: the woods can be cooler and stay wet longer. Trail dryness by system is coming later.`)];
   }
   /** Trails by difficulty, length and system; the list picks one and flies to it. */
   private finderCard(): (Node | null)[] {
