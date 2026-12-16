@@ -91,6 +91,14 @@ export interface City {
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
   /** false takes away the engine's own credit: "Part of Living World" under the title and in About, and "Built on Living Boston" in About */
   credit?: boolean;
+  /**
+   * The Layers panel for this city. `hide`: layer ids left out of the panel and off (things the city has no data for).
+   * `on` / `off`: layer ids shown or not from the start (a visitor's own choice, once made, is kept). `groups`: a group's
+   * name as this city shows it ("Harbor & sky": "Weather"). `views`: a View switch's name as this city shows it.
+   */
+  layers?: { hide?: string[]; on?: string[]; off?: string[]; groups?: Record<string, string>; views?: Record<string, string> };
+  /** live feeds this city does not run, as adapter ids or patterns (as DISABLE_ADAPTERS in .env, which still adds to these) */
+  feeds?: { off?: string[] };
 }
 
 /** The engine's own credit, which every city shows in About unless its file says `"credit": false`. */
@@ -143,6 +151,10 @@ export function check(c: any, id: string): City {
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
+  const strs = (v: unknown) => v === undefined || (Array.isArray(v) && v.every((s) => typeof s === 'string'));
+  const L = c.layers;
+  if (L !== undefined && (typeof L !== 'object' || !strs(L.hide) || !strs(L.on) || !strs(L.off))) bad('"layers" holds lists of layer ids: "hide", "on", "off"');
+  if (c.feeds !== undefined && !strs(c.feeds?.off)) bad('"feeds.off" is a list of adapter ids');
   return c as City;
 }
 

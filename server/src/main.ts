@@ -31,7 +31,8 @@ try { db = new Db(join(DATA, 'living.db')); } catch (e) { console.error('history
 // History belongs to one place. A data folder first filled by another city is refused, not mixed in.
 { const was = db?.kvGet('city'); if (was && was !== CITY.id) { console.error(`${DATA} holds the history of "${was}", and this is "${CITY.id}". Set DATA_DIR to another folder, or remove this one.`); process.exit(1); } if (db && !was) db.kvSet('city', CITY.id); }
 const registry = loadRegistry();
-const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
+// feeds this city does not run: city.json feeds.off, plus DISABLE_ADAPTERS in .env
+const skip = [...(CITY.feeds?.off ?? []), ...(process.env.DISABLE_ADAPTERS ?? '').split(',')].map((s) => s.trim()).filter(Boolean).map((s) => new RegExp(s));
 const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a.id)));
 const runners = adapters.map((a) => new Runner(a, store, db));
 console.log(`${adapters.length} adapters, ${registry.length} registry records`);

@@ -111,5 +111,66 @@
   ],
   "text": {
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."
+  },
+  "layers": {
+    "hide": [
+      "rail",
+      "commuter",
+      "bus",
+      "stations",
+      "transitalerts",
+      "groundwater",
+      "buoys",
+      "marine",
+      "sky",
+      "cameras",
+      "roads",
+      "speed",
+      "construction",
+      "bikes",
+      "ev",
+      "crashes",
+      "counters",
+      "sports",
+      "stage",
+      "culture",
+      "community",
+      "venues",
+      "art",
+      "311",
+      "dev",
+      "meetings",
+      "outages",
+      "safety",
+      "infra",
+      "air",
+      "sea",
+      "air-sensors",
+      "weatheralerts"
+    ],
+    "off": [
+      "wildlife",
+      "radar"
+    ],
+    "groups": {
+      "Moving": "Traffic",
+      "Harbor & sky": "Weather",
+      "Nature": "Trails & nature"
+    },
+    "views": {
+      "Trails": "Vehicle tracks"
+    }
+  },
+  "feeds": {
+    "off": [
+      "aircraft",
+      "celestrak",
+      "astronomy",
+      "jpl-close-approaches",
+      "usgs-earthquakes",
+      "aisstream",
+      "aishub",
+      "openwaters"
+    ]
   }
 }

@@ -14,6 +14,14 @@ the map; OZ is for checking until its use is agreed.
 - [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
 - [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
 
+## The panel and live feeds
+
+- [x] Layers panel trimmed to what Bentonville has: Trails & nature, Weather, Traffic (`city.json` → `layers`)
+- [x] Feeds off: aircraft, satellites and sky events, earthquakes, ships (`city.json` → `feeds.off`). Kept: weather, wildlife
+- [x] "Trails" view switch (vehicle tracks) renamed "Vehicle tracks"
+- [ ] Weather alerts for Benton County from the National Weather Service (storms, flash floods): a feed for riders
+- [ ] Trail conditions, if the city or Trailblazers publish open/closed status
+
 ## Names on the map
 
 - [x] Trail system labels at mid zoom, from the merged systems (names tidied in `systems.json` → `labels`)
