@@ -24,7 +24,7 @@ the map; OZ is for checking until its use is agreed.
 
 ## Terrain
 
-- [ ] **LiDAR ground (testing)**: `LIDAR=1` bake with USGS 3DEP 2 m ground models (2015 Benton County survey) on the
+- [x] **LiDAR ground**, now the normal bake (`WORLD=1` for the worldwide ground): `LIDAR=1` bake at first with USGS 3DEP 2 m ground models (2015 Benton County survey) on the
       10 m grid; worldwide elevation only in gaps. Baked into its own folder to compare (`TILES_DIR=.geo/lidar-map`).
       Looked at Dec 16: better, more detailed, higher hills; some artifacts remain. Keeping it.
 - [ ] Climb and descent from the 2 m LiDAR at bake time, written into each trail (the card would prefer it)
