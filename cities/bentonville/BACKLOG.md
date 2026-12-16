@@ -72,8 +72,13 @@ the map; OZ is for checking until its use is agreed.
 
 ## Ride a trail
 
-- [ ] **Immersive ride**: pick a trail and the camera rides it at riding speed, low behind the rider, following the
-      terrain, like the engine's ride-along for buses and trains. Speed control, elevation profile at the foot of the screen.
+- [x] **Immersive ride** (first version): "Ride this trail" on the trail card. The camera rides low behind a rider at
+      about 12.5 km/h × 1, 3 or 8, turning with the trail and following the ground; pauses when you take the camera.
+      Bar: distance, climb, time left, elevation profile, pause / resume, reverse, end. (`web/src/live/ride.ts`)
+- [ ] Ride: trails with branches ride their longest line; let the rider choose at forks, or ride a loop in order
+- [ ] Ride: honour one-way direction once tagged (start the right way round)
+- [ ] Ride: chain trails into a route (a "ride" of several trails), the bridge to the ride planner
+- [ ] Ride: feel: camera height and lag, a bit of lean in turns, speed easing on climbs and descents
 - [ ] Guided trail tours using the engine's tours (stop to stop with a story), e.g. "A first ride from the square"
 
 ## Destination map
