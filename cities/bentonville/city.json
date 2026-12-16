@@ -6,21 +6,108 @@
   "region": "Bentonville and Northwest Arkansas",
   "description": "A miniature Bentonville that runs on the real town's data: its trails, its square and the hills between them.",
   "tz": "America/Chicago",
-  "center": { "lat": 36.3726, "lon": -94.2088 },
-  "bounds": { "south": 36.2557, "west": -94.3538, "north": 36.4895, "east": -94.0638 },
-  "air": { "lat": 36.37, "lon": -94.21, "nm": 40 },
+  "center": {
+    "lat": 36.3726,
+    "lon": -94.2088
+  },
+  "bounds": {
+    "south": 36.2557,
+    "west": -94.3538,
+    "north": 36.4895,
+    "east": -94.0638
+  },
+  "air": {
+    "lat": 36.37,
+    "lon": -94.21,
+    "nm": 40
+  },
   "view": {
-    "open": { "x": -600, "z": -300, "dist": 5200, "az": 20, "tilt": 30 },
-    "openPhone": { "x": -600, "z": -300, "dist": 6800, "az": 20, "tilt": 32 }
+    "open": {
+      "x": -900,
+      "z": -1300,
+      "dist": 6200,
+      "az": 320,
+      "tilt": 32
+    },
+    "openPhone": {
+      "x": -900,
+      "z": -1300,
+      "dist": 8200,
+      "az": 320,
+      "tilt": 36
+    }
   },
   "places": [
-    ["Downtown square", { "x": 0, "z": 0, "dist": 1500, "az": 20, "tilt": 40 }],
-    ["Crystal Bridges", { "x": 547, "z": -1090, "dist": 1400, "az": 0, "tilt": 38 }],
-    ["The Momentary", { "x": 430, "z": 812, "dist": 1200, "az": 20, "tilt": 38 }],
-    ["Coler Preserve", { "x": -2169, "z": -712, "dist": 2200, "az": 300, "tilt": 36 }],
-    ["Slaughter Pen", { "x": -1362, "z": -2936, "dist": 2600, "az": 330, "tilt": 36 }],
-    ["Back 40, Bella Vista", { "x": -2797, "z": -9719, "dist": 4500, "az": 0, "tilt": 40 }],
-    ["Whole area", { "x": 0, "z": -2000, "dist": 28600, "az": 0, "tilt": 50 }]
+    [
+      "Downtown square",
+      {
+        "x": 0,
+        "z": 0,
+        "dist": 1500,
+        "az": 20,
+        "tilt": 40
+      }
+    ],
+    [
+      "Crystal Bridges",
+      {
+        "x": 547,
+        "z": -1090,
+        "dist": 1400,
+        "az": 0,
+        "tilt": 38
+      }
+    ],
+    [
+      "The Momentary",
+      {
+        "x": 430,
+        "z": 812,
+        "dist": 1200,
+        "az": 20,
+        "tilt": 38
+      }
+    ],
+    [
+      "Coler Preserve",
+      {
+        "x": -2169,
+        "z": -712,
+        "dist": 2200,
+        "az": 300,
+        "tilt": 36
+      }
+    ],
+    [
+      "Slaughter Pen",
+      {
+        "x": -1362,
+        "z": -2936,
+        "dist": 2600,
+        "az": 330,
+        "tilt": 36
+      }
+    ],
+    [
+      "Back 40, Bella Vista",
+      {
+        "x": -2797,
+        "z": -9719,
+        "dist": 4500,
+        "az": 0,
+        "tilt": 40
+      }
+    ],
+    [
+      "Whole area",
+      {
+        "x": 0,
+        "z": -2000,
+        "dist": 28600,
+        "az": 0,
+        "tilt": 50
+      }
+    ]
   ],
   "text": {
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."

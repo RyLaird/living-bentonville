@@ -3,10 +3,23 @@
   "systems": [
     {
       "name": "Back 40",
-      "trails": ["Back 40"],
+      "trails": [
+        "Back 40"
+      ],
       "within": "Bella Vista",
-      "kinds": ["mtb", "natural surface", "path, surface unknown"],
+      "kinds": [
+        "mtb",
+        "natural surface",
+        "path, surface unknown"
+      ],
       "todo": "Starting point: every Bella Vista dirt trail outside a mapped park is 'Back 40'. Subdivide later (the Back 40 loop itself, Blowing Springs, Little Sugar, Tunnel Vision area and so on) from riding, signs and local groups, and fix OpenStreetMap as we go."
     }
-  ]
+  ],
+  "labels": {
+    "_about": "How a system's name is written on the map, when not as OpenStreetMap or the list above has it.",
+    "Slaughter Pen MTB Park": "Slaughter Pen",
+    "Coler MTB Park": "Coler",
+    "Handcut Hollow MTB Park": "Handcut Hollow",
+    "Oz Trails Bike Park": "OZ Trails Bike Park"
+  }
 }

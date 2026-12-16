@@ -9,14 +9,14 @@ the map; OZ is for checking until its use is agreed.
 - [x] Thinner lines when zoomed out, casing, night colours (engine: `web/src/live/overlays.ts` styles)
 - [x] Choose a palette: Ozark earth (others kept in `trail_style.json` to compare)
 - [ ] Refine Ozark earth: day and night colours, casing strength
-- [ ] Trails switched on by default (today every added layer starts off)
+- [x] Trails switched on by default (a layer can say `on`; a visitor's own choice is kept)
 - [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
 - [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
 - [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
 
 ## Names on the map
 
-- [ ] **Trail system labels**: "Slaughter Pen", "Coler", "Back 40" and so on, at mid zoom, from the merged systems
+- [x] Trail system labels at mid zoom, from the merged systems (names tidied in `systems.json` → `labels`)
 - [ ] **Section names** inside large systems, once the Back 40 is subdivided (see `systems.json` to-do)
 - [ ] Trail names along the line when zoomed in
 
@@ -36,7 +36,8 @@ the map; OZ is for checking until its use is agreed.
 
 - [ ] Trailheads and parking from OpenStreetMap
 - [ ] Coffee, food, bike shops and rentals from OpenStreetMap and Overture places
-- [ ] Opening view and places tuned to the trails; "Welcome to Bentonville" words in `city.json`
+- [x] Opening view looks northwest over the square to Coler and Slaughter Pen
+- [ ] "Welcome to Bentonville" words in `city.json` (title, description, About)
 
 ## Ride planner (its own page, later)
 

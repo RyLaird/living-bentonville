@@ -24,7 +24,9 @@ export interface OverlayStyle {
   /** camera distance in metres at which the 'up close' and 'far away' widths apply; between them the change is eased */
   range?: [number, number];
 }
-interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string; style?: OverlayStyle }
+interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string; style?: OverlayStyle; /** shown from the start (a visitor's own choice, once made, is kept) */ on?: boolean }
+/** a name the city bakes beside its overlays, such as a trail system: metres east and north of the centre, and how big it is */
+export interface OverlayLabel { n: string; x: number; north: number; size?: number }
 interface Styled { core: LineMaterial; band: LineMaterial; s: Required<Pick<OverlayStyle, 'width' | 'band' | 'bandOpacity' | 'range'>>; day: THREE.Color; dark: THREE.Color; cDay: THREE.Color; cDark: THREE.Color }
 /** what the engine tells a styled layer each frame */
 export interface OverlayView { dist: number; night: number }
@@ -32,15 +34,15 @@ export interface OverlayView { dist: number; night: number }
 const hex = (c: string | undefined, or: string) => new THREE.Color(c && /^#[0-9a-f]{6}$/i.test(c) ? c : or);
 
 export class Overlays {
-  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = ''; private info = new Map<string, OverlayInfo>(); private styled: Styled[] = [];
+  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = ''; private info = new Map<string, OverlayInfo>(); private styled: Styled[] = []; labels: OverlayLabel[] = [];
   constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private view?: () => OverlayView) {}
 
   /** Read the list and add its layers. Quiet in a city that has none. */
   async load(): Promise<boolean> {
     try {
-      const r = await fetch('/city/o/meta.json', { priority: 'low' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[] }; this.v = m.v;
-      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: false, icon: 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
-      return m.overlays.length > 0;
+      const r = await fetch('/city/o/meta.json', { priority: 'low' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[]; labels?: OverlayLabel[] }; this.v = m.v; this.labels = (m.labels ?? []).filter((l) => typeof l.n === 'string' && Number.isFinite(l.x) && Number.isFinite(l.north));
+      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
+      return m.overlays.length > 0 || this.labels.length > 0;
     } catch { return false; }
   }
 
