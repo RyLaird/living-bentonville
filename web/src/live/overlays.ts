@@ -8,18 +8,38 @@ import { LAYERS, addLayer, type Layer } from './layers.ts';
  * of the city's centre: { lines: [[x, n, x, n, ...], ...], points: [x, n, ...] }. Each becomes a layer, off until asked for.
  * They are drawn over the city and show through it: most of them are under the ground or not there yet. Lines are a few
  * pixels wide whatever the distance, with a faint wider band behind, since a hairline is lost against streets and roofs.
+ *
+ * A layer may carry a `style` (OverlayStyle) to be drawn differently: thinner as the camera pulls back, a band of another
+ * colour behind (a casing), another colour after dark. A layer without one is drawn exactly as above.
  */
-interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string }
+export interface OverlayStyle {
+  /** core width in pixels, up close and far away */
+  width?: [number, number];
+  /** the band behind the core: width in pixels up close and far away, and its opacity */
+  band?: [number, number]; bandOpacity?: number;
+  /** colour of the band (a casing); the layer's colour when left out */
+  casing?: string;
+  /** colours after dark, for the core and the band; the day colours when left out */
+  night?: string; nightCasing?: string;
+  /** camera distance in metres at which the 'up close' and 'far away' widths apply; between them the change is eased */
+  range?: [number, number];
+}
+interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string; style?: OverlayStyle }
+interface Styled { core: LineMaterial; band: LineMaterial; s: Required<Pick<OverlayStyle, 'width' | 'band' | 'bandOpacity' | 'range'>>; day: THREE.Color; dark: THREE.Color; cDay: THREE.Color; cDark: THREE.Color }
+/** what the engine tells a styled layer each frame */
+export interface OverlayView { dist: number; night: number }
+
+const hex = (c: string | undefined, or: string) => new THREE.Color(c && /^#[0-9a-f]{6}$/i.test(c) ? c : or);
 
 export class Overlays {
-  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = '';
-  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {}
+  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = ''; private info = new Map<string, OverlayInfo>(); private styled: Styled[] = [];
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private view?: () => OverlayView) {}
 
   /** Read the list and add its layers. Quiet in a city that has none. */
   async load(): Promise<boolean> {
     try {
       const r = await fetch('/city/o/meta.json', { priority: 'low' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[] }; this.v = m.v;
-      for (const o of m.overlays) addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: false, icon: 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id });
+      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: false, icon: 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
       return m.overlays.length > 0;
     } catch { return false; }
   }
@@ -33,13 +53,34 @@ export class Overlays {
     }
   }
 
+  /** Each frame: styled layers follow the camera's distance and the dark. Nothing to do in a city without styles. */
+  frame() {
+    if (!this.styled.length || !this.view) return;
+    const { dist, night } = this.view();
+    for (const t of this.styled) {
+      const [n0, n1] = t.s.range, k = Math.min(1, Math.max(0, Math.log(dist / n0) / Math.log(n1 / n0))), e = k * k * (3 - 2 * k);
+      t.core.linewidth = t.s.width[0] + (t.s.width[1] - t.s.width[0]) * e;
+      t.band.linewidth = t.s.band[0] + (t.s.band[1] - t.s.band[0]) * e;
+      t.band.opacity = t.band.linewidth < 0.5 ? 0 : t.s.bandOpacity;
+      t.core.color.copy(t.day).lerp(t.dark, night); t.band.color.copy(t.cDay).lerp(t.cDark, night);
+    }
+  }
+
   private async build(l: Layer): Promise<THREE.Object3D | null> {
     try {
       const r = await fetch(`/city/o/${l.overlay}.json?v=${this.v}`); if (!r.ok) return null; const d = (await r.json()) as { lines?: number[][]; points?: number[] };
       const g = new THREE.Group(), col = new THREE.Color(l.color), P: number[] = [], at = (x: number, n: number, up: number) => { P.push(x, this.height(x, -n) + up, -n); };
+      const st = this.info.get(l.overlay!)?.style;
       // long runs are cut every 40 m so they follow the ground instead of cutting through hills
       for (const s of d.lines ?? []) for (let i = 0; i + 3 < s.length; i += 2) { const k = Math.max(1, Math.ceil(Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) / 40)); for (let j = 0; j < k; j++) for (const f of [j / k, (j + 1) / k]) at(s[i] + (s[i + 2] - s[i]) * f, s[i + 1] + (s[i + 3] - s[i + 1]) * f, 2.5); }
-      if (P.length) { const geo = new LineSegmentsGeometry().setPositions(P); for (const [w, a] of [[7, 0.22], [2.6, 0.96]]) { const m = new LineSegments2(geo, new LineMaterial({ color: col, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 45; m.frustumCulled = false; g.add(m); } }
+      if (P.length) {
+        const geo = new LineSegmentsGeometry().setPositions(P), mats: LineMaterial[] = [];
+        // without a style: the band and the core in the layer's colour, as always. With one: its widths, casing and night colours.
+        const layers: [number, number, THREE.Color][] = st ? [[st.band?.[0] ?? 7, st.bandOpacity ?? 0.22, hex(st.casing, l.color)], [st.width?.[0] ?? 3, 0.96, col.clone()]] : [[7, 0.22, col], [2.6, 0.96, col]];
+        for (const [w, a, c] of layers) { const mat = new LineMaterial({ color: c, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false }); mats.push(mat); const m = new LineSegments2(geo, mat); m.renderOrder = 45; m.frustumCulled = false; g.add(m); }
+        if (st) this.styled.push({ band: mats[0], core: mats[1], s: { width: st.width ?? [3, 1], band: st.band ?? [7, 0], bandOpacity: st.bandOpacity ?? 0.22, range: st.range ?? [1500, 20000] },
+          day: col.clone(), dark: hex(st.night, l.color), cDay: hex(st.casing, l.color), cDark: hex(st.nightCasing ?? st.casing, st.casing ?? l.color) });
+      }
       const Q: number[] = []; for (let i = 0; i + 1 < (d.points?.length ?? 0); i += 2) { const x = d.points![i], n = d.points![i + 1]; Q.push(x, this.height(x, -n) + 3, -n); }
       if (Q.length) { const m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)), new THREE.PointsMaterial({ color: col, size: 8, sizeAttenuation: false, transparent: true, opacity: 0.95, depthTest: false })); m.renderOrder = 45; m.frustumCulled = false; g.add(m); }
       return g;

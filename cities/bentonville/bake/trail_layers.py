@@ -5,7 +5,9 @@
 Reads .geo/bentonville/segments.geojson and trails_merged.geojson (trails_merge.py, OpenStreetMap only) and writes
 <OUT>/o/meta.json and <OUT>/o/<id>.json.gz in the engine's overlay format (web/src/live/overlays.ts): lines in metres
 east and north of the city's centre. Each layer has one colour, so MTB trails are one layer per difficulty.
-They appear under Nature in the Layers panel (L), off until switched on. A first, plain look: styling comes later.
+They appear under Nature in the Layers panel (L), off until switched on. Colours, casing, widths and night colours come
+from cities/bentonville/trail_style.json ("use" picks the palette); the engine draws them with overlays.ts styles.
+    trail_layers.py web/public/city ozark     # try another palette without editing the file
 
 npm run bake runs this (cities/bentonville/bake.sh). Run it alone after trails_merge.py to refresh only the trails,
 then reload the page.
@@ -26,16 +28,22 @@ M_LON = 111412.84 * math.cos(_p) - 93.5 * math.cos(3 * _p) + 0.118 * math.cos(5 
 B = CITY['bounds']
 TOL = 1.0  # metres: points this close to the line through their neighbours are dropped
 
-# id, name, colour (first look: trail-sign colours, made to read on the map)
+STYLE = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'trail_style.json'), encoding='utf8'))
+PAL_ID = sys.argv[2] if len(sys.argv) > 2 else STYLE['use']
+if PAL_ID not in STYLE['palettes']:
+    raise SystemExit(f'no palette "{PAL_ID}" in trail_style.json: ' + ', '.join(STYLE['palettes']))
+PAL = STYLE['palettes'][PAL_ID]
+
+# id, name, palette key
 LAYERS = [
-    ('mtb-easiest', 'MTB trails: easiest', '#f1f3f5'),
-    ('mtb-easy', 'MTB trails: easy', '#51cf66'),
-    ('mtb-intermediate', 'MTB trails: intermediate', '#4dabf7'),
-    ('mtb-difficult', 'MTB trails: difficult', '#2b2b2b'),
-    ('mtb-extreme', 'MTB trails: extremely difficult', '#f03e3e'),
-    ('mtb-unrated', 'MTB trails: not yet rated', '#ffa94d'),
-    ('paved', 'Paved trails and greenways', '#cc5de8'),
-    ('paths', 'Other paths and tracks', '#ced4da'),
+    ('mtb-easiest', 'MTB trails: easiest', 'easiest'),
+    ('mtb-easy', 'MTB trails: easy', 'easy'),
+    ('mtb-intermediate', 'MTB trails: intermediate', 'intermediate'),
+    ('mtb-difficult', 'MTB trails: difficult', 'difficult'),
+    ('mtb-extreme', 'MTB trails: extremely difficult', 'extreme'),
+    ('mtb-unrated', 'MTB trails: not yet rated', 'unrated'),
+    ('paved', 'Paved trails and greenways', 'paved'),
+    ('paths', 'Other paths and tracks', 'paths'),
 ]
 BY_IMBA = {'0': 'mtb-easiest', '1': 'mtb-easy', '2': 'mtb-intermediate', '3': 'mtb-difficult', '4': 'mtb-extreme'}
 
@@ -102,14 +110,18 @@ for s in load('segments.geojson'):
 
 os.makedirs(os.path.join(OUT, 'o'), exist_ok=True)
 meta, h = [], hashlib.sha256()
-for lid, name, colour in LAYERS:
+for lid, name, key in LAYERS:
     if not lines[lid]:
         continue
+    day, night = PAL['colors'][key]
+    style = {'width': STYLE['width'], 'band': STYLE['band'], 'range': STYLE['range'], 'bandOpacity': PAL['casingOpacity'],
+             'casing': PAL['casing'][0], 'nightCasing': PAL['casing'][1], 'night': night}
     body = gzip.compress(json.dumps({'lines': lines[lid], 'points': []}, separators=(',', ':')).encode(), 9, mtime=0)
     open(os.path.join(OUT, 'o', lid + '.json.gz'), 'wb').write(body)
     h.update(body)
-    meta.append({'id': lid, 'name': name, 'color': colour, 'group': 'Nature', 'note': 'OpenStreetMap'})
+    h.update(json.dumps([PAL_ID, STYLE['width'], STYLE['band'], STYLE['range']]).encode())
+    meta.append({'id': lid, 'name': name, 'color': day, 'group': 'Nature', 'note': 'OpenStreetMap', 'style': style})
     print(f'  {lid:<17} {len(lines[lid]):5} lines {km[lid]:7.1f} km  {len(body) >> 10:4} kB')
 json.dump({'v': h.hexdigest()[:10], 'built': time.strftime('%Y-%m-%d'), 'overlays': meta},
           open(os.path.join(OUT, 'o', 'meta.json'), 'w'), separators=(',', ':'))
-print(f'trail layers: {len(meta)} written to {os.path.relpath(os.path.join(OUT, "o"), ROOT)}')
+print(f'trail layers ({PAL["name"]} palette): {len(meta)} written to {os.path.relpath(os.path.join(OUT, "o"), ROOT)}')

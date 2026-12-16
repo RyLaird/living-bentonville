@@ -1,0 +1,49 @@
+# Living Bentonville backlog
+
+What we mean to build, roughly in order. Data rules are in `bake/README.md`: only OpenStreetMap and our own lists go into
+the map; OZ is for checking until its use is agreed.
+
+## Look of the trails
+
+- [x] Trail layers on the map, one per difficulty (`bake/trail_layers.py`)
+- [x] Thinner lines when zoomed out, casing, night colours (engine: `web/src/live/overlays.ts` styles)
+- [ ] **Choose a palette.** Three to try in `trail_style.json`: Trail sign, Ozark earth, Topo map. Refine the night colours.
+- [ ] Trails switched on by default (today every added layer starts off)
+- [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
+- [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
+- [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
+
+## Names on the map
+
+- [ ] **Trail system labels**: "Slaughter Pen", "Coler", "Back 40" and so on, at mid zoom, from the merged systems
+- [ ] **Section names** inside large systems, once the Back 40 is subdivided (see `systems.json` to-do)
+- [ ] Trail names along the line when zoomed in
+
+## Clickable trails
+
+- [ ] Click a trail to select the whole trail (not one piece) and show a card: name, system, length, difficulty, surface,
+      climb and descent from the terrain, one-way, and a link to the trail in OpenStreetMap
+- [ ] Click a system label to fly to it and list its trails by difficulty
+
+## Ride a trail
+
+- [ ] **Immersive ride**: pick a trail and the camera rides it at riding speed, low behind the rider, following the
+      terrain, like the engine's ride-along for buses and trains. Speed control, elevation profile at the foot of the screen.
+- [ ] Guided trail tours using the engine's tours (stop to stop with a story), e.g. "A first ride from the square"
+
+## Destination map
+
+- [ ] Trailheads and parking from OpenStreetMap
+- [ ] Coffee, food, bike shops and rentals from OpenStreetMap and Overture places
+- [ ] Opening view and places tuned to the trails; "Welcome to Bentonville" words in `city.json`
+
+## Ride planner (its own page, later)
+
+- [ ] Routing on OpenStreetMap trails with an MTB profile (BRouter or GraphHopper), using difficulty and one-way tags
+
+## Upkeep
+
+- [ ] Run `bake/check_trails.sh` weekly on the Mac (launchd), keep the reports
+- [ ] Fix OpenStreetMap from the reports: difficulty, one-way, Back 40 systems (to-do list in `bake/README.md`)
+- [ ] OZ: hear back from CAST / Trailblazers on using their data (Ryan)
+- [ ] Offer the overlay styles (`overlays.ts`) back to living-boston as a pull request
