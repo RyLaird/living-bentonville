@@ -79,6 +79,12 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Ride: honour one-way direction once tagged (start the right way round)
 - [ ] Ride: chain trails into a route (a "ride" of several trails), the bridge to the ride planner
 - [ ] Ride: feel: camera height and lag, a bit of lean in turns, speed easing on climbs and descents
+- [ ] Ride: **parked (Dec 16)**: works, but not yet useful. Ideas that would make it worth it, in order of use:
+  - [ ] A rider instead of the dot: a bike-and-rider icon seen from behind (easy), or a small 3D rider that leans (more)
+  - [ ] **Trail preview**: a quick, higher flyover of a trail in 20 to 30 s, steep parts marked on the profile
+  - [ ] **Junction callouts**: name the trails you pass ("Pedal Assist on the right") to learn a system before a visit
+  - [ ] **Ride a route**: chain trails into a loop from a trailhead (and to coffee after), the bridge to the ride planner
+  - [ ] **Share**: a link that starts a ride, or a short clip for social media (the Welcome to Bentonville showpiece)
 - [ ] Guided trail tours using the engine's tours (stop to stop with a story), e.g. "A first ride from the square"
 
 ## Destination map
