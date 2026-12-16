@@ -10,6 +10,7 @@ map reads.
 |---|---|---|---|
 | `trails_inventory.py` | OpenStreetMap extract | `trails.geojson`, `trail_areas.geojson` | yes (OSM) |
 | `trails_merge.py` | the two files above | `trails_merged.geojson`, `segments.geojson` | yes (OSM). It never reads OZ, and stops if an OZ field appears |
+| `trail_layers.py` | `segments.geojson`, `trails_merged.geojson` | `web/public/city/o/` (the map's trail layers) | yes (OSM). Stops if an OZ field appears |
 | `oz_compare.py` | OZ download + the OSM files | `compare.geojson`, `reports/` | **no**: checking only |
 
 All output is in `.geo/bentonville/`, which is not committed.
@@ -26,7 +27,20 @@ All output is in `.geo/bentonville/`, which is not committed.
   local groups, and outline them in OpenStreetMap where they are parks.
 - **One-way trails.** OZ marks 13 trails one-way (Rock Solid, Catapult, Dragon Scales, Climb Line...). Check them on
   the ground and tag `oneway:bicycle` in OpenStreetMap.
+- **Tunnel Vision** is about 38 km as merged; MTB Project lists it at over 25 miles, so that is right.
 - **Unrated MTB trails.** Add `mtb:scale:imba` in OpenStreetMap from trail signs, starting with the longest.
+
+## Trails on the map
+
+`npm run bake` runs `cities/bentonville/bake.sh`: the normal worldwide bake, then inventory, merge and trail layers.
+To refresh only the trails (seconds, no full bake), then reload the page:
+
+```sh
+.geo/venv-world/bin/python cities/bentonville/bake/trails_merge.py
+.geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py web/public/city
+```
+
+The layers are under **Nature** in the Layers panel (press L), off until switched on.
 
 ## Running a check
 
