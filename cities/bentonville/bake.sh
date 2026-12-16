@@ -5,8 +5,8 @@
 # LIDAR=1 npm run bake      ground from USGS 3DEP LiDAR (bake/lidar.py), worldwide elevation only where LiDAR has none.
 #                           First run downloads the LiDAR tiles once (about 1 GB) into .geo/bentonville/lidar.
 # npm run bake              the worldwide ground, as before (the LiDAR ground is set aside, not deleted).
-# To keep both maps, bake each into its own folder with TILES_DIR, e.g.  TILES_DIR=web/lidar LIDAR=1 npm run bake
-# and choose which one runs:  TILES_DIR=web/lidar npm run dev  (or plain npm run dev for the other).
+# To keep both maps, bake each into its own folder with TILES_DIR, e.g.  TILES_DIR=.geo/lidar-map LIDAR=1 npm run bake
+# and choose which one runs:  TILES_DIR=.geo/lidar-map npm run dev  (or plain npm run dev for the other).
 #
 # The trail steps use OpenStreetMap only (see cities/bentonville/bake/README.md): OZ is never read here.
 set -e
