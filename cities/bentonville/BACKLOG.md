@@ -1,6 +1,6 @@
 # Living Bentonville backlog
 
-What we mean to build, roughly in order. Data rules are in `bake/README.md`: only OpenStreetMap and our own lists go into
+What we mean to build, roughly in order. Small quick fixes live in `BUGS.md`. Data rules are in `bake/README.md`: only OpenStreetMap and our own lists go into
 the map; OZ is for checking until its use is agreed.
 
 ## Look of the trails

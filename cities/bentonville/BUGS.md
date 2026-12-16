@@ -1,0 +1,18 @@
+# Living Bentonville bugs
+
+Small, quick fixes, separate from the bigger work in `BACKLOG.md`. Newest at the top. When something is fixed, tick it
+and say how.
+
+## Open
+
+- [ ] Terrain and roads overlap or roads dip under the ground when zoomed in. Mostly while tiles load (also seen on the
+      live Boston site, so the engine's own level-of-detail swap); anything that stays after loading is likely the coarse
+      worldwide elevation. Check again after the Benton County LiDAR bake.
+- [ ] Climb figures run low on rolling singletrack (coarse worldwide elevation). Compare a few trails with Strava; should
+      improve with the LiDAR bake.
+
+## Fixed
+
+- [x] Names beside place pins showed for layers that were switched off. Now made again whenever a layer is switched, only
+      for places whose layer is on; trail system names hide while every trail layer is off. (`web/src/main.ts`)
+- [x] Map layer names in the Layers panel showed a line swatch for places. Now a pin or a sign. (`web/src/ui/app.ts`)

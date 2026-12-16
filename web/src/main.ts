@@ -14,7 +14,7 @@ import { Weather } from './engine/weather.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
-import { layer, layerOfEntity } from './live/layers.ts';
+import { LAYERS, layer, layerOfEntity } from './live/layers.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
@@ -58,13 +58,18 @@ const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: 
 const trails = new Trails(en.scene, (x, z) => en.city.height(x, z)); void trails.load();
 // the trail under the pointer, if trails are baked: picked on the ground, within a few pixels of the line
 const places = new Places(en.scene, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push(() => places.frame());
-void places.load().then((any) => { const ns = places.style?.names; if (!any || !ns) return; labels.add(places.list.filter((p) => p.named).map((p) => { const sign = places.shape(p.layer) === 'sign'; return { n: p.n, x: p.x, z: -p.north, rank: sign ? 50 : 60, cls: 'poi', lo: 0, hi: sign ? ns.trailheadZoom ?? 2 : ns.zoom ?? 1.2, dx: sign ? 20 : 16, dy: sign ? -28 : -22 }; }), 'places'); });
+// names beside markers, only for places whose layer is on; made again whenever a layer is switched
+const layerOn = (id?: string) => !id || (LAYERS.find((l) => l.overlay === id)?.on ?? true);
+const placeNames = () => { const ns = places.style?.names; if (!ns) return; labels.add(places.list.filter((p) => p.named && layerOn(p.layer)).map((p) => { const sign = places.shape(p.layer) === 'sign'; return { n: p.n, x: p.x, z: -p.north, rank: sign ? 50 : 60, cls: 'poi', lo: 0, hi: sign ? ns.trailheadZoom ?? 2 : ns.zoom ?? 1.2, dx: sign ? 20 : 16, dy: sign ? -28 : -22 }; }), 'places'); };
+void places.load().then((any) => { if (any) placeNames(); });
 // the place under the pointer: its marker as drawn when there are markers, else near the ground point
 const placeAt = (e: PointerEvent | MouseEvent) => { if (!places.list.length) return null; const [x, y] = at(e), s = places.pickScreen(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (s != null || places.style) return s; const g = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return g ? places.pick(g.x, g.z, Math.min(250, Math.max(8, en.mpp * 12))) : null; };
 const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.append(tip);
 const trailAt = (e: PointerEvent | MouseEvent) => { if (!trails.list.length) return null; const g = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return g ? trails.pick(g.x, g.z, Math.min(150, Math.max(6, en.mpp * 9))) : null; };
-const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night })); void overlays.load().then((any) => { if (!any) return; overlays.sync(); labels.add(overlays.labels.map((l) => ({ n: l.n, x: l.x, z: -l.north, rank: 14 - Math.min(6, (l.size ?? 0) / 10), cls: 'area', lo: 0.45, hi: 7 + Math.min(10, (l.size ?? 0) / 8) })), 'overlays'); }); en.onFrame.push(() => overlays.frame());
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), past, future, tours, trails }); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night })); // trail system names, while any trail layer is on
+const systemNames = () => labels.add(LAYERS.some((l) => l.on && l.overlay && /^(mtb-|paved$)/.test(l.overlay)) || !overlays.labels.length ? overlays.labels.map((l) => ({ n: l.n, x: l.x, z: -l.north, rank: 14 - Math.min(6, (l.size ?? 0) / 10), cls: 'area', lo: 0.45, hi: 7 + Math.min(10, (l.size ?? 0) / 8) })) : [], 'overlays');
+void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNames(); }); en.onFrame.push(() => overlays.frame());
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); }, past, future, tours, trails }); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
 fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
