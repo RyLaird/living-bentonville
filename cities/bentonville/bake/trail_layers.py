@@ -45,6 +45,17 @@ LAYERS = [
     ('paved', 'Paved trails and greenways', 'paved', True),
     ('paths', 'Other paths and tracks', 'paths', False),
 ]
+# places: id, name, panel group, shown from the start, colour, what one is called on its card
+PLACE_LAYERS = [
+    ('trailheads', 'Trailheads', 'Streets', True, '#e8d5a3', 'Trailhead'),
+    ('bike-shops', 'Bike shops and rentals', 'Streets', True, '#6a9a4b', 'Bike shop'),
+    ('bike-fix', 'Repair stations', 'Streets', True, '#c98a3a', 'Bike repair station'),
+    ('water', 'Water and restrooms', 'Streets', False, '#4b8fb0', 'Water and restrooms'),
+    ('coffee', 'Coffee', 'City life', True, '#a0704c', 'Coffee'),
+    ('drinks', 'Breweries and bars', 'City life', True, '#c9a24a', 'Brewery or bar'),
+    ('food', 'Food', 'City life', False, '#c4703f', 'Food'),
+    ('stay', 'Places to stay', 'City life', False, '#8a7fa8', 'Place to stay'),
+]
 LABEL_MIN_KM = 3  # a trail system gets a name on the map when it has at least this much dirt trail
 SYS = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'systems.json'), encoding='utf8'))
 LABEL_AS = SYS.get('labels', {})
@@ -145,6 +156,50 @@ for lid, name, key, on in LAYERS:
     meta.append({'id': lid, 'name': name, 'color': day, 'group': 'Nature', 'note': 'OpenStreetMap', 'style': style, 'on': on})
     print(f'  {lid:<17} {len(lines[lid]):5} lines {km[lid]:7.1f} km  {len(body) >> 10:4} kB')
 h.update(json.dumps(labels).encode())
+
+# places a rider looks for (OpenStreetMap only): a dot layer each, and one list for hover and click
+pf = os.path.join(GEO, 'places.geojson')
+raw = json.load(open(pf, encoding='utf8'))['features'] if os.path.exists(pf) else []
+if not raw:
+    print('places.geojson is missing or empty: run trails_inventory.py for trailheads, bike shops and coffee')
+SPEC = {pid: (name, group, on, colour, called) for pid, name, group, on, colour, called in PLACE_LAYERS}
+WHAT = {'drinking_water': 'Drinking water', 'toilets': 'Restrooms', 'water_point': 'Water', 'compressed_air': 'Air pump',
+        'bicycle_rental': 'Bike rental', 'ice_cream': 'Ice cream', 'fast_food': 'Fast food', 'restaurant': 'Restaurant',
+        'camp_site': 'Campsite', 'guest_house': 'Guest house', 'brewery': 'Brewery', 'distillery': 'Distillery', 'winery': 'Winery'}
+places, kept = [], {}
+for f in raw:
+    t, (lon, lat) = f['properties'], f['geometry']['coordinates']
+    k = t['kind']
+    if k not in SPEC or not inside(lon, lat):
+        continue
+    x, n = fwd(lon, lat)
+    nm = t.get('name') or t.get('brand') or ''
+    # the same place mapped twice (a point and its building): keep one
+    if nm and any(math.hypot(x - q['x'], n - q['north']) < 60 for q in kept.get((k, nm), [])):
+        continue
+    what = WHAT.get(t.get('amenity') or t.get('craft') or t.get('tourism') or '', SPEC[k][4])
+    lines = []
+    addr = ' '.join(v for v in (t.get('addr:housenumber'), t.get('addr:street')) if v)
+    if addr: lines.append(addr)
+    if t.get('opening_hours'): lines.append('Hours: ' + t['opening_hours'])
+    if t.get('cuisine'): lines.append(t['cuisine'].replace('_', ' ').replace(';', ', ').capitalize())
+    lines.append('Map data © OpenStreetMap contributors.')
+    e = {'n': nm or what, 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'text': '\n\n'.join(lines), 'osm': t.get('osm', '')}
+    web = t.get('website') or t.get('contact:website')
+    if web and web.startswith('http'): e['web'] = web
+    places.append(e)
+    kept.setdefault((k, nm), []).append(e)
+for pid, (name, group, on, colour, _) in SPEC.items():
+    pts = [v for e in places if e['layer'] == pid for v in (e['x'], e['north'])]
+    if not pts:
+        continue
+    body = gzip.compress(json.dumps({'lines': [], 'points': pts}, separators=(',', ':')).encode(), 9, mtime=0)
+    open(os.path.join(OUT, 'o', pid + '.json.gz'), 'wb').write(body)
+    h.update(body)
+    meta.append({'id': pid, 'name': name, 'color': colour, 'group': group, 'note': 'OpenStreetMap', 'on': on})
+    print(f'  {pid:<17} {len(pts) // 2:5} places')
+body = json.dumps({'v': 1, 'places': places}, separators=(',', ':')).encode()
+open(os.path.join(OUT, 'o', 'places.json.gz'), 'wb').write(gzip.compress(body, 9, mtime=0))
 
 # every trail, whole, for clicking: its facts and its lines (OpenStreetMap only)
 def layer_of(kind, imba):

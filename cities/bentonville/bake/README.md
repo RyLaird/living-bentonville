@@ -40,7 +40,7 @@ To refresh only the trails (seconds, no full bake), then reload the page:
 .geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py web/public/city
 ```
 
-The layers are under **Nature** in the Layers panel (press L), off until switched on. Their look comes from
+The trail layers are under **Trails & nature** in the Layers panel (press L); places are under **Ride** and **Eat and drink**. Their look comes from
 `cities/bentonville/trail_style.json`; add a palette name to try another: `trail_layers.py web/public/city ozark`.
 
 ## Running a check

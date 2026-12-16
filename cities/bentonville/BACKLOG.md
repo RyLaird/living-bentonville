@@ -44,8 +44,11 @@ the map; OZ is for checking until its use is agreed.
 
 ## Destination map
 
-- [ ] Trailheads and parking from OpenStreetMap
-- [ ] Coffee, food, bike shops and rentals from OpenStreetMap and Overture places
+- [x] Places from OpenStreetMap: trailheads, bike shops and rentals, repair stations, water and restrooms (Ride);
+      coffee, breweries and bars, food, places to stay (Eat and drink). Hover for the name, click for a card.
+- [ ] Icons for places instead of plain dots
+- [ ] Fill gaps from Overture places (open licence) where OpenStreetMap has none
+- [ ] On a trailhead's card: the trails that start there
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen
 - [ ] "Welcome to Bentonville" words in `city.json` (title, description, About)
 

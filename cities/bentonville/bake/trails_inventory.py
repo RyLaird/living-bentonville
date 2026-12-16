@@ -6,7 +6,8 @@ Run from the repository root, after `npm run bake` has downloaded the extract:
 Reads .geo/bentonville/osm/region.osm.pbf. Prints a summary and writes every trail inside the city's bounds to
 .geo/bentonville/trails.geojson, with the tags a styled trail layer would need. Sidewalks and crossings are left out.
 Also writes the named parks, preserves and recreation grounds to .geo/bentonville/trail_areas.geojson, which
-trails_merge.py uses to put each trail in its trail system.
+trails_merge.py uses to put each trail in its trail system, and the places a rider looks for (trailheads, bike shops,
+repair stations, water, coffee, food, breweries, places to stay) to .geo/bentonville/places.geojson.
 """
 import collections, json, math, os
 import osmium
@@ -17,6 +18,36 @@ B = json.load(open(os.path.join(CITY, 'city.json'), encoding='utf8'))['bounds']
 PBF = os.path.join(ROOT, '.geo', 'bentonville', 'osm', 'region.osm.pbf')
 OUT = os.path.join(ROOT, '.geo', 'bentonville', 'trails.geojson')
 AREAS_OUT = os.path.join(ROOT, '.geo', 'bentonville', 'trail_areas.geojson')
+PLACES_OUT = os.path.join(ROOT, '.geo', 'bentonville', 'places.geojson')
+PLACE_TAGS = ('name', 'brand', 'opening_hours', 'website', 'contact:website', 'addr:housenumber', 'addr:street', 'cuisine',
+              'amenity', 'shop', 'craft', 'tourism', 'highway', 'service:bicycle:repair', 'service:bicycle:rental')
+
+
+def place_kind(t):
+    """Which of our place layers a tagged object belongs to, or None."""
+    a, s, nm = t.get('amenity'), t.get('shop'), t.get('name', '').lower()
+    if t.get('highway') == 'trailhead' or (a == 'parking' and 'trailhead' in nm):
+        return 'trailheads'
+    if s == 'bicycle' or a == 'bicycle_rental':
+        return 'bike-shops'
+    if a in ('bicycle_repair_station', 'compressed_air'):
+        return 'bike-fix'
+    if a in ('drinking_water', 'toilets', 'water_point'):
+        return 'water'
+    if a == 'cafe' or s == 'coffee':
+        return 'coffee'
+    if a in ('bar', 'pub', 'biergarten') or t.get('craft') in ('brewery', 'distillery', 'winery') or t.get('microbrewery') == 'yes':
+        return 'drinks'
+    if a in ('restaurant', 'fast_food', 'food_court', 'ice_cream'):
+        return 'food'
+    if t.get('tourism') in ('hotel', 'motel', 'guest_house', 'hostel', 'camp_site'):
+        return 'stay'
+    return None
+
+
+def place(kind, lon, lat, t, ref):
+    return {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(lon, 7), round(lat, 7)]},
+            'properties': {'kind': kind, 'osm': ref, **{k: t[k] for k in PLACE_TAGS if k in t}}}
 
 TRAIL = {'path', 'cycleway', 'footway', 'track', 'bridleway'}
 UNPAVED = {'dirt', 'ground', 'earth', 'mud', 'rock', 'rocks', 'gravel', 'fine_gravel', 'compacted', 'unpaved', 'grass',
@@ -64,12 +95,28 @@ def system_area(t):
             or t.get('landuse') == 'recreation_ground' or any(w in nm for w in ('preserve', 'trail', 'mtb', 'bike park')))
 
 
-ways, routes, areas = {}, [], []
+ways, routes, areas, places = {}, [], [], []
 gj = osmium.geom.GeoJSONFactory()
 fp = osmium.FileProcessor(PBF).with_locations().with_areas()
 for o in fp:
+    if o.is_node():
+        if not o.tags:
+            continue
+        k = place_kind(o.tags)
+        if k and inside(o.location.lat, o.location.lon):
+            places.append(place(k, o.location.lon, o.location.lat, o.tags, f'node/{o.id}'))
+        continue
     if o.is_area():
         t = o.tags
+        k = place_kind(t)
+        if k:
+            try:
+                ring = json.loads(gj.create_multipolygon(o))['coordinates'][0][0]
+                lon, lat = sum(c[0] for c in ring[:-1]) / (len(ring) - 1), sum(c[1] for c in ring[:-1]) / (len(ring) - 1)
+                if inside(lat, lon):
+                    places.append(place(k, lon, lat, t, ('way/' if o.from_way() else 'relation/') + str(o.orig_id())))
+            except Exception:
+                pass
         if not system_area(t):
             continue
         try:
@@ -127,6 +174,7 @@ for wid, w in ways.items():
 
 json.dump({'type': 'FeatureCollection', 'features': feats}, open(OUT, 'w', encoding='utf8'))
 json.dump({'type': 'FeatureCollection', 'features': areas}, open(AREAS_OUT, 'w', encoding='utf8'))
+json.dump({'type': 'FeatureCollection', 'features': places}, open(PLACES_OUT, 'w', encoding='utf8'))
 
 total = tagged['all'] or 1
 print(f"\n{len(ways)} trail ways, {tagged['all']:.0f} km inside the bounds (sidewalks left out)\n")
@@ -145,4 +193,5 @@ print('\nLongest named trails:')
 for nm, v in named.most_common(30):
     print(f'  {v:5.1f} km  {nm}')
 print(f'\n{len(areas)} named parks and preserves')
+print('Places: ' + ', '.join(f'{k} {n}' for k, n in collections.Counter(p['properties']['kind'] for p in places).most_common()))
 print(f'Wrote {os.path.relpath(OUT, ROOT)} and {os.path.relpath(AREAS_OUT, ROOT)}')

@@ -155,7 +155,9 @@
     "groups": {
       "Moving": "Traffic",
       "Harbor & sky": "Weather",
-      "Nature": "Trails & nature"
+      "Nature": "Trails & nature",
+      "Streets": "Ride",
+      "City life": "Eat and drink"
     },
     "views": {
       "Trails": "Vehicle tracks"
