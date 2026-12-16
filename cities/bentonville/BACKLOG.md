@@ -42,6 +42,8 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Other sources to check: closures from the City of Bentonville, Trailblazers, Coler; OZ's own status if they share it
 - [ ] Fallback we can build ourselves: rain in the last 24 to 72 hours and temperature from the open weather feed, with a
       drying factor per system or trail that we set from local knowledge ("Slaughter Pen drains fast")
+- [ ] **Waiting on Ryan's research**: which systems drain fast or stay wet, and the local rules of thumb (hours after rain,
+      freeze-thaw). Then: dry / tacky / soft / wet per system, now and for the coming days, clearly an estimate
 - [ ] On the map: colour or badge on system labels and trail cards; a "dry trails now" view
 
 ## City activity becomes ride activity
@@ -56,6 +58,12 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Current weather is already shown. Add a **forecast for planning a trip**: the weekend or next few days, with rain,
       wind and temperature by day, and what that means for trail conditions after rain. Open-Meteo's forecast is open
       and needs no key (check terms and attribution).
+
+## Explore: "I want to..." (design in progress)
+
+- [ ] Rather than adding everything to the Layers panel, a way in by intent: the visitor says what they want to do or see,
+      and the map sets itself up for it (layers, camera, a side card). The Layers panel stays, for fine control.
+      Prepares the ride builder. First piece: the riding forecast.
 
 ## Names on the map
 
