@@ -19,8 +19,33 @@ the map; OZ is for checking until its use is agreed.
 - [x] Layers panel trimmed to what Bentonville has: Trails & nature, Weather, Traffic (`city.json` → `layers`)
 - [x] Feeds off: aircraft, satellites and sky events, earthquakes, ships (`city.json` → `feeds.off`). Kept: weather, wildlife
 - [x] "Trails" view switch (vehicle tracks) renamed "Vehicle tracks"
-- [ ] Weather alerts for Benton County from the National Weather Service (storms, flash floods): a feed for riders
+- [ ] Weather alerts for Benton County from the National Weather Service (storms, flash floods), shown in ride activity
 - [ ] Trail conditions, if the city or Trailblazers publish open/closed status
+
+## Trail status (high priority)
+
+- [ ] **Is it dry enough to ride?** Per trail system, and per trail where known: open / closed, wet / dry, freeze-thaw.
+      Some trails drain much faster than others, so a system-wide answer is not enough.
+- [ ] Source: **Flowfeed** (https://nwa.flowfeed.app): 26 NWA systems incl. Coler, Slaughter Pen, Back 40, Blowing Springs,
+      Little Sugar, Lake Atalanta; per system counts of closed trails and High / Medium / Low impact, freeze-thaw; about
+      hourly; based on weather data. No API or terms published: ask first (team@flowfeed.app). (Ryan)
+- [ ] Other sources to check: closures from the City of Bentonville, Trailblazers, Coler; OZ's own status if they share it
+- [ ] Fallback we can build ourselves: rain in the last 24 to 72 hours and temperature from the open weather feed, with a
+      drying factor per system or trail that we set from local knowledge ("Slaughter Pen drains fast")
+- [ ] On the map: colour or badge on system labels and trail cards; a "dry trails now" view
+
+## City activity becomes ride activity
+
+- [ ] The "City activity" box, recast for riders: trail closures and construction, weather that matters for riding,
+      bike events, and what is on in Bentonville. Sources to find and verify one by one.
+- [ ] **Bike events**: races, group rides, Bentonville Bike Fest, OZ Trails Off-Road (sources to verify)
+- [ ] **Bentonville schedule**: events in town (Visit Bentonville, the city, the Momentary, Crystal Bridges), if published openly
+
+## Weather for planning
+
+- [ ] Current weather is already shown. Add a **forecast for planning a trip**: the weekend or next few days, with rain,
+      wind and temperature by day, and what that means for trail conditions after rain. Open-Meteo's forecast is open
+      and needs no key (check terms and attribution).
 
 ## Names on the map
 
@@ -46,7 +71,9 @@ the map; OZ is for checking until its use is agreed.
 
 - [x] Places from OpenStreetMap: trailheads, bike shops and rentals, repair stations, water and restrooms (Ride);
       coffee, breweries and bars, food, places to stay (Eat and drink). Hover for the name, click for a card.
-- [ ] Icons for places instead of plain dots
+- [ ] **Custom icons for places** instead of plain dots (high priority): trailheads are hard to see today. A trailhead
+      sign, bike, wrench, water drop, cup, pint, fork, bed; bigger for trailheads, readable day and night
+- [ ] Layers panel legend: each place layer shows its icon, not a line swatch
 - [ ] Fill gaps from Overture places (open licence) where OpenStreetMap has none
 - [ ] On a trailhead's card: the trails that start there
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen
