@@ -9,9 +9,10 @@ It is downloaded to .geo/bentonville/oz/ for comparison only: .geo/ is not commi
 
 Writes .geo/bentonville/compare.geojson, coloured for geojson.io:
   green  = on both         blue = OpenStreetMap only (inside the area OZ covers)
+  red    = on OpenStreetMap, but OZ marks it terminated or closed
   orange = OZ only         grey = OpenStreetMap, outside the area OZ covers
 """
-import collections, json, math, os, re, sys, urllib.parse, urllib.request
+import collections, json, math, os, re, sys, time, urllib.parse, urllib.request
 from shapely.geometry import LineString
 from shapely.strtree import STRtree
 from shapely import unary_union
@@ -99,93 +100,126 @@ def norm(s):
     return ' '.join(s.split())
 
 
+# ---------- label cleaning: OZ spells the same value several ways ----------
+def clean(v):
+    v = ' '.join(str(v or '').strip().lower().split())
+    v = {'concret': 'concrete', 'single track': 'single', 'double track': 'double', 'downhill': 'downhill only',
+         'uphill': 'uphill only', 'dirt and rock': 'dirt'}.get(v, v)
+    v = re.sub(r'^mountain bike primary( use)?$', 'mountain bike', v)
+    v = re.sub(r'^(soft|hard) surface trails?$', r'\1', v)
+    return v or '(blank)'
+
+
+# OZ's rating and OpenStreetMap's mtb:scale:imba, as the first comparison showed they line up
+IMBA = {'easiest': '0', 'easy': '1', 'more difficult': '2', 'very difficult': '3', 'extremely difficult': '4'}
+DEAD = {'terminated', 'closed'}
+
+
 # ---------- load both sides as local lines ----------
 osm_feats = json.load(open(os.path.join(GEO, 'trails.geojson'), encoding='utf8'))['features']
 osm = [(f, LineString(local(f['geometry']['coordinates']))) for f in osm_feats]
 
-ozl = []  # (feature, local line, layer)
+ozl = []  # (properties, local line, layer, lon/lat coords)
 for layer in ('off_street', 'greenway'):
     for f in oz[layer]:
         for c in parts(f['geometry']):
-            ozl.append((f, LineString(local(c)), layer, c))
+            ozl.append((f['properties'] or {}, LineString(local(c)), layer, c))
 
 print(f"\nOZ layers downloaded: " + ', '.join(f'{n} {len(v)}' for n, v in oz.items()))
 
 # ---------- what the OZ trail layer holds ----------
-print('\nOZ off-street trails, km by value:')
+print('\nOZ off-street trails, km by value (labels cleaned):')
 for field in ('trltyptxt', 'trlrating', 'surftype', 'surfclass', 'num_track', 'projstatus', 'bikesallow', 'useaccess', 'maintowner'):
     c = collections.Counter()
-    for f, g, layer, _ in ozl:
+    for p, g, layer, _ in ozl:
         if layer == 'off_street':
-            c[(f['properties'] or {}).get(field) or '(blank)'] += g.length
+            c[clean(p.get(field))] += g.length
     print(f'  {field}: ' + ', '.join(f'{v} {km(m):.1f}' for v, m in c.most_common(10)))
 
-print('\nOZ point layers:')
-for name in ('trailheads', 'amenities', 'pois', 'mile_markers', 'construction'):
-    fs = oz[name]
-    print(f'  {name}: {len(fs)}')
-    if not fs:
-        continue
-    keys = sorted({k for f in fs for k in (f['properties'] or {})})
-    for k in keys:
-        vals = collections.Counter(str((f['properties'] or {}).get(k)) for f in fs)
-        if 2 <= len(vals) <= 25 and not re.search(r'(?i)objectid|globalid|date|user|editor|creator', k):
-            print(f'    {k}: ' + ', '.join(f'{v} ({n})' for v, n in vals.most_common(8)))
-    print(f'    fields: {", ".join(keys)}')
+print('\nOZ point layers: ' + ', '.join(f'{n} {len(oz[n])}' for n in ('trailheads', 'amenities', 'pois', 'mile_markers', 'construction')))
 
 # ---------- compare ----------
-oz_geoms = [g for _, g, _, _ in ozl]
-oz_tree = STRtree(oz_geoms)
+live = [x for x in ozl if clean(x[0].get('projstatus')) not in DEAD]
+dead = [x for x in ozl if clean(x[0].get('projstatus')) in DEAD]
+live_g, dead_g = [x[1] for x in live], [x[1] for x in dead]
+live_t, dead_t = STRtree(live_g), (STRtree(dead_g) if dead_g else None)
 osm_geoms = [g for _, g in osm]
 osm_tree = STRtree(osm_geoms)
-area = unary_union([g.buffer(400) for g in oz_geoms])  # where OZ has data at all
+area = unary_union([x[1].buffer(400) for x in ozl])  # where OZ has data at all
 
-out = []
+COLOUR = {'both': '#2b8a3e', 'osm only': '#1c7ed6', 'outside': '#adb5bd', 'closed in OZ': '#e03131'}
+out, ids = [], collections.defaultdict(list)
 osm_stat = collections.Counter()
 by_kind = collections.defaultdict(collections.Counter)
-diff = collections.Counter()          # (osm imba, oz rating) -> metres, on lines on both
-fill = collections.Counter()          # OSM MTB with no imba that OZ can rate -> metres by rating
+diff = collections.Counter()           # (osm imba, oz rating) -> metres
+fill = collections.Counter()           # OSM MTB with no imba that OZ rates
+disagree = collections.Counter()       # (osm name, osm imba, oz rating) -> metres, a grade or more apart
 names = collections.Counter()
+name_pairs = collections.Counter()     # (osm name, oz names) -> metres, where they differ
+closed_names = collections.Counter()
+direction = collections.Counter()
 for f, g in osm:
     p = f['properties']
+    oz_p = {}
     if not area.intersects(g):
         st = 'outside'
-        oz_p = {}
     else:
-        share, best = match(g, oz_geoms, oz_tree)
-        st = 'both' if share >= MATCH else 'osm only'
-        oz_p = (ozl[best][0]['properties'] or {}) if (best is not None and st == 'both') else {}
+        share, best = match(g, live_g, live_t)
+        if share >= MATCH:
+            st, oz_p = 'both', live[best][0]
+        else:
+            dshare, dbest = match(g, dead_g, dead_t) if dead_g else (0, None)
+            if dshare >= MATCH:
+                st, oz_p = 'closed in OZ', dead[dbest][0]
+            else:
+                st = 'osm only'
     osm_stat[st] += g.length
     by_kind[p['kind']][st] += g.length
+    if st != 'outside':
+        ids[st].append(f['id'])
+    rating = clean(oz_p.get('trlrating')) if oz_p else ''
+    oz_imba = IMBA.get(rating, '')
+    imba = p.get('mtb:scale:imba', '')
     if st == 'both':
-        rating = oz_p.get('trlrating') or '(none)'
-        imba = p.get('mtb:scale:imba', '(none)')
-        diff[(imba, rating)] += g.length
-        if p['kind'] == 'mtb' and imba == '(none)' and rating != '(none)':
+        diff[(imba or '(none)', rating)] += g.length
+        if p['kind'] == 'mtb' and not imba and oz_imba:
             fill[rating] += g.length
-        if p.get('name') and oz_p.get('prim_name'):
-            names['same' if norm(p['name']) == norm(oz_p['prim_name']) else 'different'] += g.length
-    colour = {'both': '#2b8a3e', 'osm only': '#1c7ed6', 'outside': '#adb5bd'}[st]
-    out.append({'type': 'Feature', 'geometry': f['geometry'],
-                'properties': {'status': st, 'osm_name': p.get('name', ''), 'osm_kind': p['kind'],
-                               'osm_imba': p.get('mtb:scale:imba', ''), 'osm_surface': p.get('surface', ''),
-                               'oz_name': oz_p.get('prim_name', ''), 'oz_rating': oz_p.get('trlrating', ''),
-                               'oz_type': oz_p.get('trltyptxt', ''), 'oz_status': oz_p.get('projstatus', ''),
-                               'stroke': colour, 'stroke-width': 3 if st != 'outside' else 1.5}})
+        if imba and oz_imba and imba.isdigit() and abs(int(imba) - int(oz_imba)) >= 1:
+            disagree[(p.get('name', '(no name)'), imba, rating)] += g.length
+        oz_names = [oz_p.get('seg_name') or '', oz_p.get('prim_name') or '']
+        if p.get('name') and any(oz_names):
+            hit = next((k for k, n in zip(('seg_name', 'prim_name'), oz_names) if n and norm(n) == norm(p['name'])), None)
+            names[hit or 'different'] += g.length
+            if not hit:
+                name_pairs[(p['name'], ' / '.join(n for n in oz_names if n))] += g.length
+        d = clean(oz_p.get('num_track'))
+        if d in ('downhill only', 'uphill only'):
+            direction[d] += g.length
+    if st == 'closed in OZ':
+        closed_names[(p.get('name', '(no name)'), oz_p.get('seg_name') or oz_p.get('prim_name') or '', clean(oz_p.get('projstatus')))] += g.length
+    out.append({'type': 'Feature', 'id': f['id'], 'geometry': f['geometry'],
+                'properties': {'status': st, 'osm_way': f'https://www.openstreetmap.org/way/{f["id"]}',
+                               'osm_name': p.get('name', ''), 'osm_kind': p['kind'], 'osm_imba': imba,
+                               'osm_surface': p.get('surface', ''), 'oz_name': oz_p.get('prim_name', ''),
+                               'oz_segment': oz_p.get('seg_name', ''), 'oz_rating': oz_p.get('trlrating', ''),
+                               'oz_imba': oz_imba, 'oz_type': clean(oz_p.get('trltyptxt')) if oz_p else '',
+                               'oz_track': clean(oz_p.get('num_track')) if oz_p else '',
+                               'oz_status': oz_p.get('projstatus', ''),
+                               'stroke': COLOUR[st], 'stroke-width': 1.5 if st == 'outside' else 4 if st == 'closed in OZ' else 3}})
 
 oz_stat = collections.Counter()
 oz_by = collections.defaultdict(collections.Counter)
-for f, g, layer, c in ozl:
+for p, g, layer, c in live:
     share, _ = match(g, osm_geoms, osm_tree)
     st = 'both' if share >= MATCH else 'oz only'
     oz_stat[st] += g.length
-    pr = f['properties'] or {}
-    oz_by[f"{pr.get('trltyptxt') or layer} / {pr.get('projstatus') or '?'}"][st] += g.length
+    oz_by[clean(p.get('trltyptxt')) if p.get('trltyptxt') else layer][st] += g.length
     if st == 'oz only':
+        ids['oz only'].append(p.get('GlobalID') or p.get('OBJECTID'))
         out.append({'type': 'Feature', 'geometry': {'type': 'LineString', 'coordinates': [x[:2] for x in c]},
-                    'properties': {'status': 'oz only', 'oz_name': pr.get('prim_name', ''), 'oz_rating': pr.get('trlrating', ''),
-                                   'oz_type': pr.get('trltyptxt', ''), 'oz_status': pr.get('projstatus', ''),
-                                   'stroke': '#e8590c', 'stroke-width': 4}})
+                    'properties': {'status': 'oz only', 'oz_name': p.get('prim_name', ''), 'oz_segment': p.get('seg_name', ''),
+                                   'oz_rating': p.get('trlrating', ''), 'oz_type': clean(p.get('trltyptxt')),
+                                   'oz_status': p.get('projstatus', ''), 'stroke': '#e8590c', 'stroke-width': 4}})
 
 json.dump({'type': 'FeatureCollection', 'features': out}, open(os.path.join(GEO, 'compare.geojson'), 'w', encoding='utf8'))
 
@@ -194,22 +228,63 @@ def row(c, keys):
     return '  '.join(f'{k} {km(c[k]):6.1f}' for k in keys)
 
 
+ST = ('both', 'closed in OZ', 'osm only', 'outside')
 print('\n=== Comparison (km) ===')
-print('OpenStreetMap trails: ' + row(osm_stat, ('both', 'osm only', 'outside')))
+print('OpenStreetMap trails:     ' + row(osm_stat, ST))
 for k, c in sorted(by_kind.items(), key=lambda kv: -sum(kv[1].values())):
-    print(f'  {k:<24}' + row(c, ('both', 'osm only', 'outside')))
-print('OZ trails:            ' + row(oz_stat, ('both', 'oz only')))
-for k, c in sorted(oz_by.items(), key=lambda kv: -sum(kv[1].values()))[:15]:
-    print(f'  {k:<40}' + row(c, ('both', 'oz only')))
+    print(f'  {k:<23}' + row(c, ST))
+print('OZ trails (live only):    ' + row(oz_stat, ('both', 'oz only')))
+for k, c in sorted(oz_by.items(), key=lambda kv: -sum(kv[1].values())):
+    print(f'  {k:<23}' + row(c, ('both', 'oz only')))
 
-print('\nDifficulty on lines both have (OSM mtb:scale:imba vs OZ trlrating), km:')
-ratings = sorted({r for _, r in diff})
-print('  imba \\ OZ   ' + ''.join(f'{r[:14]:>16}' for r in ratings))
-for imba in sorted({i for i, _ in diff}):
-    print(f'  {imba:<12}' + ''.join(f'{km(diff[(imba, r)]):16.1f}' for r in ratings))
-print('\nOSM MTB trail with no difficulty that OZ could rate: ' + ', '.join(f'{r} {km(m):.1f} km' for r, m in fill.most_common())
+print('\nOpenStreetMap trails that OZ marks terminated or closed (check these first):')
+for (n, ozn, s), m in closed_names.most_common(20):
+    print(f'  {km(m):5.2f} km  {n}  (OZ: {ozn or "?"}, {s})')
+
+print('\nDifficulty on lines both have (OSM mtb:scale:imba vs OZ rating), km:')
+ratings = sorted({r for _, r in diff}, key=lambda r: IMBA.get(r, '9'))
+print('  imba \\ OZ ' + ''.join(f'{r[:15]:>17}' for r in ratings))
+for i in sorted({i for i, _ in diff}):
+    print(f'  {i:<10}' + ''.join(f'{km(diff[(i, r)]):17.1f}' for r in ratings))
+print('OSM MTB trail with no difficulty that OZ rates: ' + ', '.join(f'{r} {km(m):.1f}' for r, m in fill.most_common())
       + f'  (total {km(sum(fill.values())):.1f} km)')
+print('Where they disagree by a grade or more:')
+for (n, i, r), m in disagree.most_common(12):
+    print(f'  {km(m):5.2f} km  {n}: OSM {i}, OZ {r} ({IMBA.get(r, "?")})')
+
 if names:
     t = sum(names.values())
-    print(f'Names on lines both have: {100 * names["same"] / t:.0f}% agree, {100 * names["different"] / t:.0f}% differ')
-print('\nWrote .geo/bentonville/compare.geojson  (green both, blue OSM only, orange OZ only, grey outside OZ area)')
+    print(f'\nNames on lines both have: {100 * names["seg_name"] / t:.0f}% match OZ segment name, '
+          f'{100 * names["prim_name"] / t:.0f}% match OZ primary name, {100 * names["different"] / t:.0f}% neither')
+    print('Biggest differences (OSM name  ->  OZ segment / primary):')
+    for (a, b), m in name_pairs.most_common(15):
+        print(f'  {km(m):5.2f} km  {a}  ->  {b}')
+if direction:
+    print('\nOne-way in OZ, on OSM lines: ' + ', '.join(f'{d} {km(m):.1f} km' for d, m in direction.items()))
+
+# ---------- what changed since the last run ----------
+rep = os.path.join(GEO, 'reports')
+os.makedirs(rep, exist_ok=True)
+now = {'date': time.strftime('%Y-%m-%d %H:%M'), 'osm_km': {k: round(km(v), 2) for k, v in osm_stat.items()},
+       'oz_km': {k: round(km(v), 2) for k, v in oz_stat.items()}, 'fill_km': round(km(sum(fill.values())), 2),
+       'ids': {k: sorted(map(str, v)) for k, v in ids.items()}}
+last_f = os.path.join(rep, 'latest.json')
+if os.path.exists(last_f):
+    last = json.load(open(last_f, encoding='utf8'))
+    print(f"\n=== Since the last run ({last['date']}) ===")
+    for side in ('osm_km', 'oz_km'):
+        for k in sorted(set(now[side]) | set(last[side])):
+            d = now[side].get(k, 0) - last[side].get(k, 0)
+            if abs(d) >= 0.05:
+                print(f'  {side[:-3]} {k}: {d:+.2f} km')
+    for k in ('closed in OZ', 'osm only', 'oz only'):
+        new = sorted(set(now['ids'].get(k, [])) - set(last['ids'].get(k, [])))
+        gone = len(set(last['ids'].get(k, [])) - set(now['ids'].get(k, [])))
+        if new or gone:
+            print(f'  {k}: {len(new)} new, {gone} no longer' + (f'  (new: {", ".join(new[:8])}{" ..." if len(new) > 8 else ""})' if new else ''))
+    if all(abs(now[s].get(k, 0) - last[s].get(k, 0)) < 0.05 for s in ('osm_km', 'oz_km') for k in set(now[s]) | set(last[s])):
+        print('  no change in totals')
+json.dump(now, open(last_f, 'w', encoding='utf8'))
+json.dump(now, open(os.path.join(rep, time.strftime('%Y-%m-%d') + '.json'), 'w', encoding='utf8'))
+
+print('\nWrote .geo/bentonville/compare.geojson  (green both, red closed in OZ, blue OSM only, orange OZ only, grey outside)')
