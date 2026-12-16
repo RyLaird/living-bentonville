@@ -24,7 +24,7 @@ export interface OverlayStyle {
   /** camera distance in metres at which the 'up close' and 'far away' widths apply; between them the change is eased */
   range?: [number, number];
 }
-interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string; style?: OverlayStyle; /** shown from the start (a visitor's own choice, once made, is kept) */ on?: boolean }
+interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string; style?: OverlayStyle; /** shown from the start (a visitor's own choice, once made, is kept) */ on?: boolean; /** its mark in the Layers panel: 'pin' or 'sign' for places, a line swatch otherwise */ icon?: 'pin' | 'sign' }
 /** a name the city bakes beside its overlays, such as a trail system: metres east and north of the centre, and how big it is */
 export interface OverlayLabel { n: string; x: number; north: number; size?: number }
 interface Styled { core: LineMaterial; band: LineMaterial; s: Required<Pick<OverlayStyle, 'width' | 'band' | 'bandOpacity' | 'range'>>; day: THREE.Color; dark: THREE.Color; cDay: THREE.Color; cDark: THREE.Color }
@@ -41,7 +41,7 @@ export class Overlays {
   async load(): Promise<boolean> {
     try {
       const r = await fetch('/city/o/meta.json', { priority: 'low' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[]; labels?: OverlayLabel[] }; this.v = m.v; this.labels = (m.labels ?? []).filter((l) => typeof l.n === 'string' && Number.isFinite(l.x) && Number.isFinite(l.north));
-      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
+      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: o.icon === 'pin' || o.icon === 'sign' ? o.icon : 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
       return m.overlays.length > 0 || this.labels.length > 0;
     } catch { return false; }
   }

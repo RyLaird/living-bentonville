@@ -71,9 +71,11 @@ the map; OZ is for checking until its use is agreed.
 
 - [x] Places from OpenStreetMap: trailheads, bike shops and rentals, repair stations, water and restrooms (Ride);
       coffee, breweries and bars, food, places to stay (Eat and drink). Hover for the name, click for a card.
-- [ ] **Custom icons for places** instead of plain dots (high priority): trailheads are hard to see today. A trailhead
-      sign, bike, wrench, water drop, cup, pint, fork, bed; bigger for trailheads, readable day and night
-- [ ] Layers panel legend: each place layer shows its icon, not a line swatch
+- [x] Place markers, variant B: one pin shape, deep moss (Ride) and deep clay (Eat and drink), cream pictogram; trailheads
+      as a small wooden sign, biggest; softened at night; names beside markers when zoomed in, never twice with hover
+- [x] Layers panel legend shows a pin or sign, not a line swatch
+- [ ] **Ryan's own pictograms** (Canva): replace the stand-ins in `static/icons/` (spec in `static/icons/README.md`)
+- [ ] Tune: pin size, name zoom levels (`trail_style.json` → `places`)
 - [ ] Fill gaps from Overture places (open licence) where OpenStreetMap has none
 - [ ] On a trailhead's card: the trails that start there
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen

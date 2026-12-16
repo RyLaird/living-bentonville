@@ -184,21 +184,27 @@ for f in raw:
     if t.get('opening_hours'): lines.append('Hours: ' + t['opening_hours'])
     if t.get('cuisine'): lines.append(t['cuisine'].replace('_', ' ').replace(';', ', ').capitalize())
     lines.append('Map data © OpenStreetMap contributors.')
-    e = {'n': nm or what, 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'text': '\n\n'.join(lines), 'osm': t.get('osm', '')}
+    e = {'n': nm or what, 'named': bool(nm), 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'text': '\n\n'.join(lines), 'osm': t.get('osm', '')}
     web = t.get('website') or t.get('contact:website')
     if web and web.startswith('http'): e['web'] = web
     places.append(e)
     kept.setdefault((k, nm), []).append(e)
+# the engine draws these as pins (web/src/live/places.ts), styled from trail_style.json -> places; the overlay layers
+# only carry the switch in the Layers panel, with the pin's colour and shape for its legend
+PS = STYLE.get('places', {})
 for pid, (name, group, on, colour, _) in SPEC.items():
-    pts = [v for e in places if e['layer'] == pid for v in (e['x'], e['north'])]
-    if not pts:
+    n_here = sum(1 for e in places if e['layer'] == pid)
+    if not n_here:
         continue
-    body = gzip.compress(json.dumps({'lines': [], 'points': pts}, separators=(',', ':')).encode(), 9, mtime=0)
+    kind = PS.get('kinds', {}).get(pid, {})
+    colour = PS.get('sign', {}).get('board', colour) if kind.get('shape') == 'sign' else PS.get('groups', {}).get(kind.get('group', ''), {}).get('pin', colour)
+    body = gzip.compress(json.dumps({'lines': [], 'points': []}, separators=(',', ':')).encode(), 9, mtime=0)
     open(os.path.join(OUT, 'o', pid + '.json.gz'), 'wb').write(body)
-    h.update(body)
-    meta.append({'id': pid, 'name': name, 'color': colour, 'group': group, 'note': 'OpenStreetMap', 'on': on})
-    print(f'  {pid:<17} {len(pts) // 2:5} places')
-body = json.dumps({'v': 1, 'places': places}, separators=(',', ':')).encode()
+    meta.append({'id': pid, 'name': name, 'color': colour, 'group': group, 'note': 'OpenStreetMap', 'on': on, 'icon': 'sign' if kind.get('shape') == 'sign' else 'pin'})
+    print(f'  {pid:<17} {n_here:5} places')
+style = {k: v for k, v in PS.items() if not k.startswith('_')}
+body = json.dumps({'v': 1, 'style': style, 'places': places}, separators=(',', ':')).encode()
+h.update(body)
 open(os.path.join(OUT, 'o', 'places.json.gz'), 'wb').write(gzip.compress(body, 9, mtime=0))
 
 # every trail, whole, for clicking: its facts and its lines (OpenStreetMap only)
