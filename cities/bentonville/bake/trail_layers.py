@@ -89,7 +89,9 @@ def load(name):
     return json.load(open(f, encoding='utf8'))['features']
 
 
-trail_imba = {t['id']: t['properties'].get('imba', '') for t in load('trails_merged.geojson')}
+merged = load('trails_merged.geojson')
+trail_imba = {t['id']: t['properties'].get('imba', '') for t in merged}
+one_way = {}  # trail id -> True when any of its pieces is tagged one-way for bikes in OpenStreetMap
 lines = {lid: [] for lid, *_ in LAYERS}
 km = {lid: 0.0 for lid, *_ in LAYERS}
 sys_pts = {}  # system -> [(x, n, km)] midpoints of its dirt trail pieces, for its label
@@ -101,6 +103,8 @@ for s in load('segments.geojson'):
     if not any(inside(c[0], c[1]) for c in cs):
         continue
     kind = p.get('kind', '')
+    if p.get('oneway:bicycle') in ('yes', '-1') or p.get('oneway') in ('yes', '-1'):
+        one_way[p.get('trail')] = True
     if kind in ('paved bike trail', 'paved path'):
         lid = 'paved'
     elif kind in ('mtb', 'natural surface'):
@@ -141,6 +145,35 @@ for lid, name, key, on in LAYERS:
     meta.append({'id': lid, 'name': name, 'color': day, 'group': 'Nature', 'note': 'OpenStreetMap', 'style': style, 'on': on})
     print(f'  {lid:<17} {len(lines[lid]):5} lines {km[lid]:7.1f} km  {len(body) >> 10:4} kB')
 h.update(json.dumps(labels).encode())
+
+# every trail, whole, for clicking: its facts and its lines (OpenStreetMap only)
+def layer_of(kind, imba):
+    if kind in ('paved bike trail', 'paved path'):
+        return 'paved'
+    if kind in ('mtb', 'natural surface'):
+        return BY_IMBA.get(imba, 'mtb-unrated')
+    return 'paths'
+
+
+pick = []
+for t in merged:
+    tp, g = t['properties'], t['geometry']
+    parts = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']
+    if not any(inside(c[0], c[1]) for cs in parts for c in cs):
+        continue
+    ls = [[round(v, 1) for q in simplify([fwd(c[0], c[1]) for c in cs]) for v in q] for cs in parts]
+    ls = [l for l in ls if len(l) >= 4]
+    if not ls:
+        continue
+    e = {'n': tp['name'], 'kind': tp['kind'], 'km': tp['km'], 'layer': layer_of(tp['kind'], tp.get('imba', '')), 'lines': ls}
+    for k, v in (('sys', LABEL_AS.get(tp.get('system', ''), tp.get('system', ''))), ('imba', tp.get('imba', '')), ('surf', tp.get('surface', '')),
+                 ('osm', (tp.get('osm_ways') or [None])[0]), ('oneway', 'yes' if one_way.get(tp['id']) else '')):
+        if v:
+            e[k] = v
+    pick.append(e)
+body = json.dumps({'v': 1, 'trails': pick}, separators=(',', ':')).encode()
+open(os.path.join(OUT, 'o', 'trails.json.gz'), 'wb').write(gzip.compress(body, 9, mtime=0))
+print(f'clickable trails: {len(pick)}, {len(gzip.compress(body, 9)) >> 10} kB')
 json.dump({'v': h.hexdigest()[:10], 'built': time.strftime('%Y-%m-%d'), 'overlays': meta, 'labels': labels},
           open(os.path.join(OUT, 'o', 'meta.json'), 'w'), separators=(',', ':'))
 print('trail system names: ' + ', '.join(f'{l["n"]} ({l["size"]:.0f} km)' for l in labels))

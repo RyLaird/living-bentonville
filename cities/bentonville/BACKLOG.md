@@ -30,8 +30,10 @@ the map; OZ is for checking until its use is agreed.
 
 ## Clickable trails
 
-- [ ] Click a trail to select the whole trail (not one piece) and show a card: name, system, length, difficulty, surface,
-      climb and descent from the terrain, one-way, and a link to the trail in OpenStreetMap
+- [x] Click a trail to select the whole trail (not one piece) and show a card: name, system, length, difficulty, surface,
+      climb and descent from the terrain, one-way, and a link to the trail in OpenStreetMap (engine: `web/src/live/trails.ts`)
+- [ ] Find a trail by name in search
+- [ ] Elevation profile on the card
 - [ ] Click a system label to fly to it and list its trails by difficulty
 
 ## Ride a trail

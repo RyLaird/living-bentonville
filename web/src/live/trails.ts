@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LAYERS } from './layers.ts';
+
+/**
+ * Whole trails a city may bake beside its overlays, so a visitor can click one: /city/o/trails.json lists them, each with
+ * its name and facts and its lines in metres east and north of the centre ({ lines: [[x, n, x, n, ...], ...] }).
+ * A trail is picked by the ground point under the pointer, from a grid of its segments; only trails whose overlay layer is
+ * on can be picked. The selected trail is drawn again, brighter and wider, over the rest. Quiet in a city without trails.
+ */
+export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][] }
+export interface TrailStats { climb: number; descent: number }
+
+const CELL = 100;
+
+export class Trails {
+  list: Trail[] = []; private grid = new Map<number, number[]>(); private hl: THREE.Group | null = null; private stat = new Map<number, TrailStats>();
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {}
+
+  async load(): Promise<boolean> {
+    try {
+      const r = await fetch('/city/o/trails.json', { priority: 'low' }); if (!r.ok) return false; const d = (await r.json()) as { v?: string; trails: Trail[] };
+      this.list = (d.trails ?? []).filter((t) => t && typeof t.n === 'string' && Array.isArray(t.lines));
+      this.list.forEach((t, i) => { for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) {
+        const x0 = Math.floor(Math.min(s[k], s[k + 2]) / CELL), x1 = Math.floor(Math.max(s[k], s[k + 2]) / CELL), n0 = Math.floor(Math.min(s[k + 1], s[k + 3]) / CELL), n1 = Math.floor(Math.max(s[k + 1], s[k + 3]) / CELL);
+        for (let x = x0; x <= x1; x++) for (let n = n0; n <= n1; n++) { const key = x * 65536 + n, c = this.grid.get(key); if (!c) this.grid.set(key, [i]); else if (c[c.length - 1] !== i) c.push(i); }
+      } });
+      return this.list.length > 0;
+    } catch { return false; }
+  }
+
+  private shown(t: Trail) { const l = t.layer ? LAYERS.find((x) => x.overlay === t.layer) : null; return !l || l.on; }
+
+  /** The trail nearest to the ground point (x, z) within `tol` metres, among those shown. */
+  pick(x: number, z: number, tol: number): number | null {
+    const n = -z, seen = new Set<number>(); let best: number | null = null, bd = tol;
+    for (let cx = Math.floor((x - tol) / CELL); cx <= Math.floor((x + tol) / CELL); cx++) for (let cn = Math.floor((n - tol) / CELL); cn <= Math.floor((n + tol) / CELL); cn++) for (const i of this.grid.get(cx * 65536 + cn) ?? []) {
+      if (seen.has(i)) continue; seen.add(i); const t = this.list[i]; if (!this.shown(t)) continue;
+      for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) {
+        const ax = s[k], an = s[k + 1], dx = s[k + 2] - ax, dn = s[k + 3] - an, L = dx * dx + dn * dn, f = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (n - an) * dn) / L)) : 0, d = Math.hypot(x - ax - f * dx, n - an - f * dn);
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+    return best;
+  }
+
+  /** A point on the trail near its middle, as [x, z]. */
+  center(i: number): [number, number] | null {
+    const t = this.list[i]; if (!t?.lines.length) return null; const s = t.lines.reduce((a, b) => (b.length > a.length ? b : a)); const k = Math.floor(s.length / 4) * 2; return [s[k], -s[k + 1]];
+  }
+
+  /** Climb and descent along the trail, from the terrain every 10 m. Estimated: as good as the city's ground model. */
+  stats(i: number): TrailStats {
+    const have = this.stat.get(i); if (have) return have; let climb = 0, descent = 0;
+    for (const s of this.list[i]?.lines ?? []) { let prev: number | null = null; for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 10)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const x = s[k] + ((s[k + 2] - s[k]) * j) / m, n = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m, y = this.height(x, -n); if (prev != null) { if (y > prev) climb += y - prev; else descent += prev - y; } prev = y; } } }
+    const r = { climb, descent }; this.stat.set(i, r); return r;
+  }
+
+  /** Draw one trail brighter and wider over the rest, or none. */
+  highlight(i: number | null) {
+    if (this.hl) { this.scene.remove(this.hl); this.hl.traverse((o) => { const m = o as any; m.geometry?.dispose?.(); m.material?.dispose?.(); }); this.hl = null; }
+    const t = i == null ? null : this.list[i]; if (!t) return;
+    const P: number[] = [], at = (x: number, n: number) => P.push(x, this.height(x, -n) + 3, -n);
+    for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 20)); for (let j = 0; j < m; j++) for (const f of [j / m, (j + 1) / m]) at(s[k] + (s[k + 2] - s[k]) * f, s[k + 1] + (s[k + 3] - s[k + 1]) * f); }
+    if (!P.length) return; const g = new THREE.Group(), geo = new LineSegmentsGeometry().setPositions(P);
+    for (const [w, c, a] of [[10, '#1f1a14', 0.45], [4.5, '#fff6dc', 1]] as const) { const m = new LineSegments2(geo, new LineMaterial({ color: new THREE.Color(c), linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 47; m.frustumCulled = false; g.add(m); }
+    this.hl = g; this.scene.add(g);
+  }
+}
