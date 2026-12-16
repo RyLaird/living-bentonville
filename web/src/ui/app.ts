@@ -26,7 +26,7 @@ const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string } | { t: 'trail'; id: number };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string } | { t: 'trail'; id: number } | { t: 'intent'; id: string };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -67,7 +67,7 @@ export class App {
   select(s: Sel | null, fly = false) {
     this.hooks.trails?.highlight(s?.t === 'trail' ? s.id : null); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
-  private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } if (s.t === 'trail') return this.hooks.trails?.center(s.id) ?? null; return [s.x, s.z]; }
+  private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } if (s.t === 'trail') return this.hooks.trails?.center(s.id) ?? null; if (s.t === 'intent') return null; return [s.x, s.z]; }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
   private riding: string | null = null; private rideTimer: ReturnType<typeof setInterval> | null = null; private rideOpened = false;
   ride() {
@@ -87,7 +87,7 @@ export class App {
   tick(now: number) { if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
-    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else body = this.place(s);
+    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
     const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -110,6 +110,72 @@ export class App {
     return [h('p', { class: 'kick' }, p.league ?? kick, this.world.isLive(e, now) ? h('b', { class: 'live' }, 'now') : null), h('h2', {}, e.title), p.home && p.away && p.score ? h('p', { class: 'score' }, String(p.score), p.period ? h('em', {}, String(p.period)) : null) : null, e.detail ? h('p', { class: 'detail' }, e.detail) : null, h('dl', {}, ...([this.row('When', when), this.row('Where', e.place), ...Object.entries(p).filter(([k, v]) => !skip.includes(k) && (typeof v === 'string' || typeof v === 'number')).slice(0, 5).map(([k, v]) => this.row(k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), String(v))), p.approx ? this.row('Location', 'Approximate by design') : null].filter(Boolean) as Node[])), h('div', { class: 'acts' }, this.where({ t: 'event', id: e.id }) ? h('button', { onclick: () => this.select({ t: 'event', id: e.id }, true) }, 'Go there') : null, url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Source') : null), this.prov(e.source, e.t, e.basis), e.kind === 'crime-report' || e.kind === 'fire-report' || e.kind === 'crash' ? h('p', { class: 'note' }, 'A published record of the past, delayed and generalized. It is not an active emergency.') : null];
   }
   private obs(o: Observation): (Node | null)[] { const C = { observed: 'Observed fact', correlation: 'Correlation: these happened together. One may not have caused the other', inferred: 'Inferred explanation: a plausible guess, not a reported fact' } as const; const ev = o.evidence.map((id) => this.live.events.get(id) ?? this.live.entities.get(id)).filter(Boolean) as (CityEvent | Entity)[]; return [h('p', { class: 'kick' }, 'City activity'), h('h2', { class: 'obs' }, o.text), h('p', { class: 'cert ' + o.certainty }, C[o.certainty]), ev.length ? h('div', { class: 'ev' }, h('h3', {}, 'Based on'), ...ev.slice(0, 8).map((e) => h('button', { onclick: () => this.select('title' in e ? { t: 'event', id: e.id } : { t: 'entity', id: e.id }, true) }, 'title' in e ? e.title : e.label))) : null, h('p', { class: 'prov' }, `${fWhen(o.t, this.clock.now())} · ${o.sources.map((s) => this.srcName(s)).join(', ')}`)]; }
+  // ---- "I want to...": ways in by intent (city.json explore). Each sets the map up and opens a card in the panel.
+  private finder = { diff: 'any', len: 'any', sys: '' };
+  renderExplore() {
+    const list = CITY.explore ?? []; if (!list.length || document.querySelector('.explore')) return;
+    const el = h('nav', { class: 'explore', 'aria-label': 'I want to' }, h('p', { class: 'xk' }, 'I want to…'),
+      ...list.map((x) => h('button', { class: x.later ? 'later' : '', onclick: () => this.go(x.id) }, x.label, x.later ? h('em', {}, 'later') : null)),
+      h('button', { class: 'lk', onclick: () => this.toggle('layers') }, 'All layers'));
+    this.root.append(el);
+  }
+  private go(id: string) {
+    const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
+    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
+    this.select({ t: 'intent', id });
+  }
+  private intent(id: string): (Node | null)[] {
+    const x = (CITY.explore ?? []).find((e) => e.id === id), title = x?.label ?? '';
+    if (!x || x.later) return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('p', { class: 'quiet' }, 'Coming later.')];
+    if (id === 'weather') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.outlook()];
+    if (id === 'trails') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.finderCard()];
+    if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
+    if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { onclick: () => this.en.rig.flyTo(p) }, n)))];
+    return [h('h2', {}, title)];
+  }
+  /** Seven days of riding weather, the weekend marked, with the best day said in words. */
+  private outlook(): (Node | null)[] {
+    const f = this.live.env.get('forecast')?.value as { days?: any[]; source?: string } | undefined, days = (f?.days ?? []).filter((d) => typeof d.t === 'number');
+    if (!days.length) return [h('p', { class: 'quiet' }, 'The forecast has not arrived yet. It comes from Open-Meteo every hour.')];
+    const tz = CITY.tz, wd = (t: number) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(t), long = (t: number) => new Intl.DateTimeFormat(LOCALE, { weekday: 'long', timeZone: tz }).format(t);
+    const word = (c: number) => (c >= 95 ? 'Storms' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'Snow' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'Rain' : c === 45 || c === 48 ? 'Fog' : c >= 3 ? 'Cloudy' : c >= 1 ? 'Partly cloudy' : 'Clear');
+    const rain = (mm: number) => (mm < 0.3 ? 'dry' : METRIC ? `${Math.round(mm)} mm` : `${(mm / 25.4).toFixed(2)} in`);
+    // lower is better for riding: rain chance and amount, wind, and distance from a comfortable high (about 18 °C)
+    const score = (d: any) => (d.rainPct ?? 0) * 0.6 + Math.min(d.rainMm ?? 0, 20) * 3 + Math.max(0, (d.windMps ?? 0) - 6) * 4 + Math.abs((d.hiC ?? 18) - 18) * 1.2;
+    const best = (ds: any[]) => ds.reduce((a, b) => (score(b) < score(a) ? b : a), ds[0]), wkd = days.filter((d) => ['Sat', 'Sun'].includes(wd(d.t))), wet = days.filter((d) => (d.rainMm ?? 0) >= 2.5);
+    const b = best(days), bw = wkd.length ? best(wkd) : null;
+    const said = [wet.length ? `Rain ${wet.map((d) => wd(d.t)).join(', ')}.` : 'No real rain in the next week.', `Best riding day: ${long(b.t)}${bw && bw !== b ? `; at the weekend, ${long(bw.t)}` : ''}.`].join(' ');
+    return [
+      h('div', { class: 'wk' }, ...days.map((d, i) => h('div', { class: 'wd' + (['Sat', 'Sun'].includes(wd(d.t)) ? ' we' : '') + (d === b ? ' best' : '') },
+        h('b', {}, i === 0 ? 'Today' : wd(d.t)), h('span', {}, word(d.code ?? 0)), h('span', {}, `${d.hiC != null ? temp(d.hiC) : '–'} / ${d.loC != null ? temp(d.loC) : '–'}`),
+        h('span', { class: (d.rainMm ?? 0) >= 0.3 ? 'rain' : '' }, rain(d.rainMm ?? 0) + (d.rainPct != null && (d.rainMm ?? 0) >= 0.3 ? ` · ${Math.round(d.rainPct)}%` : '')), h('span', {}, d.windMps != null ? speed(d.windMps) : '')))),
+      h('p', {}, said),
+      h('p', { class: 'quiet' }, `Weekend days are marked. ${f?.source ?? 'Open-Meteo forecast'}, a model for the centre of town: the woods can be cooler and stay wet longer. Trail dryness by system is coming later.`)];
+  }
+  /** Trails by difficulty, length and system; the list picks one and flies to it. */
+  private finderCard(): (Node | null)[] {
+    const T = this.hooks.trails; if (!T?.list.length) return [h('p', { class: 'quiet' }, 'No trails on this map yet.')];
+    const F = this.finder, mi = (km: number) => km * 0.621371, len = (km: number) => (METRIC ? `${km.toFixed(1)} km` : `${mi(km).toFixed(1)} mi`);
+    const DIFF: [string, string, (t: any) => boolean][] = [['any', 'Any', () => true], ['easy', 'Easy', (t) => ['0', '1'].includes(t.imba)], ['mid', 'Intermediate', (t) => t.imba === '2'], ['hard', 'Difficult', (t) => ['3', '4'].includes(t.imba)], ['paved', 'Paved', (t) => /paved/.test(t.kind)]];
+    const LEN: [string, string, (km: number) => boolean][] = [['any', 'Any length', () => true], ['short', METRIC ? 'Under 3 km' : 'Under 2 mi', (k) => (METRIC ? k < 3 : mi(k) < 2)], ['mid', METRIC ? '3 to 8 km' : '2 to 5 mi', (k) => (METRIC ? k >= 3 && k <= 8 : mi(k) >= 2 && mi(k) <= 5)], ['long', METRIC ? 'Over 8 km' : 'Over 5 mi', (k) => (METRIC ? k > 8 : mi(k) > 5)]];
+    const chips = <K extends string>(opts: [K, string, unknown][], cur: string, set: (v: K) => void) => h('div', { class: 'chips' }, ...opts.map(([v, n]) => h('button', { class: v === cur ? 'on' : '', onclick: () => { set(v); this.refreshPanel(true); } }, n)));
+    const systems = [...new Set(T.list.filter((t) => t.sys).map((t) => t.sys!))].sort();
+    const d = DIFF.find((x) => x[0] === F.diff)![2], l = LEN.find((x) => x[0] === F.len)![2];
+    const hits = T.list.map((t, i) => ({ t, i })).filter(({ t }) => !/^Unnamed /.test(t.n) && (F.diff === 'paved' || t.kind === 'mtb' || t.kind === 'natural surface') && d(t) && l(t.km) && (!F.sys || t.sys === F.sys)).sort((a, b) => b.t.km - a.t.km);
+    const sel = h('select', { 'aria-label': 'Trail system', onchange: (e: Event) => { F.sys = (e.target as HTMLSelectElement).value; this.refreshPanel(true); } }, h('option', { value: '' }, 'Any trail system'), ...systems.map((s) => h('option', { value: s, selected: s === F.sys }, s)));
+    return [chips(DIFF, F.diff, (v) => (F.diff = v)), chips(LEN, F.len, (v) => (F.len = v)), sel,
+      h('p', { class: 'quiet' }, `${hits.length} trail${hits.length === 1 ? '' : 's'}${hits.length > 20 ? ', longest first' : ''}`),
+      h('div', { class: 'xlist' }, ...hits.slice(0, 20).map(({ t, i }) => h('button', { onclick: () => this.select({ t: 'trail', id: i }, true) }, h('span', {}, t.n), h('em', {}, [t.sys, len(t.km)].filter(Boolean).join(' · ')))))];
+  }
+  /** Coffee, breweries and food nearest the square (or the view), switched on and listed. */
+  private eatCard(): (Node | null)[] {
+    const P = this.hooks.places?.list ?? [], sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1], cx = sq?.x ?? this.en.rig.pose.x, cz = sq?.z ?? this.en.rig.pose.z;
+    const near = P.filter((p) => p.named && ['coffee', 'drinks', 'food'].includes(p.layer ?? '')).map((p) => ({ p, d: Math.hypot(p.x - cx, -p.north - cz) })).sort((a, b) => a.d - b.d).slice(0, 15);
+    if (!near.length) return [h('p', { class: 'quiet' }, 'No coffee, breweries or food on this map yet.')];
+    return [h('p', { class: 'quiet' }, 'Coffee, breweries and food are on the map. Nearest the square first:'),
+      h('div', { class: 'xlist' }, ...near.map(({ p, d }) => h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, `${p.k} · ${METRIC ? `${(d / 1000).toFixed(1)} km` : `${(d / 1609).toFixed(1)} mi`}`))))];
+  }
+
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
   private trail(id: number): (Node | null)[] {
     const T = this.hooks.trails, t = T?.list[id]; if (!T || !t) return [h('p', { class: 'gone' }, 'This trail is not on the map.')];

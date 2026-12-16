@@ -1,0 +1,26 @@
+[
+ {
+  "id": "forecast-bentonville",
+  "name": "Seven-day forecast at the city's centre, for the riding weather outlook",
+  "provider": "Open-Meteo",
+  "category": "weather",
+  "docs": "https://open-meteo.com/en/docs",
+  "endpoint": "https://api.open-meteo.com/v1/forecast",
+  "dataType": "JSON, model (daily)",
+  "coverage": "Bentonville centre",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "10000/day; polled hourly",
+  "updateFrequency": "hourly",
+  "observedLatency": null,
+  "license": "CC BY 4.0, non-commercial free tier (a commercial site needs Open-Meteo's paid plan: check before going public with ads or sales)",
+  "class": "forecast",
+  "status": "integrated",
+  "tested": {
+   "at": "",
+   "result": "not yet run against the live service"
+  },
+  "limitations": "A weather model for one point, not a station; marked estimated. Hilly trail systems can be a little cooler or wetter.",
+  "adapter": "cities/bentonville/adapters/weather/forecast.ts"
+ }
+]

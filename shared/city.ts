@@ -105,6 +105,11 @@ export interface City {
    * name as this city shows it ("Harbor & sky": "Weather"). `views`: a View switch's name as this city shows it.
    */
   layers?: { hide?: string[]; on?: string[]; off?: string[]; groups?: Record<string, string>; views?: Record<string, string> };
+  /**
+   * "I want to...": ways in by intent, shown as a list on the map. Each id is one the engine knows (weather: a riding
+   * weather outlook; trails: find a trail; eat: eat and drink; see: see the city's places); `later` shows it, not yet open.
+   */
+  explore?: { id: string; label: string; later?: boolean }[];
   /** live feeds this city does not run, as adapter ids or patterns (as DISABLE_ADAPTERS in .env, which still adds to these) */
   feeds?: { off?: string[] };
 }

@@ -61,9 +61,17 @@ the map; OZ is for checking until its use is agreed.
 
 ## Explore: "I want to..." (design in progress)
 
-- [ ] Rather than adding everything to the Layers panel, a way in by intent: the visitor says what they want to do or see,
-      and the map sets itself up for it (layers, camera, a side card). The Layers panel stays, for fine control.
-      Prepares the ride builder. First piece: the riding forecast.
+- [x] **"I want to..." launcher**, always visible on the left (`city.json` → `explore`): Riding weather outlook, Find a trail,
+      Eat and drink, See Bentonville; Design my ride and Where to stay shown as later. Each choice switches on what it needs
+      (leaving the rest) and opens its card in the side panel. "All layers" stays one step away.
+- [x] Riding weather outlook: 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
+      Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
+- [x] Find a trail: difficulty, length and system filters; the list flies to a trail
+- [x] Eat and drink: coffee, breweries and food on, nearest the square listed
+- [ ] Find a trail: matching trails light up on the map while the card is open
+- [ ] Where to stay (later), Design my ride (later: the ride builder)
+- [ ] Launcher on phones and small screens (collapse to one button)
+- [ ] Open-Meteo's free tier is non-commercial: a paid plan if the site ever sells or shows ads
 
 ## Names on the map
 

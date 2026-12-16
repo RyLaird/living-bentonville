@@ -197,5 +197,33 @@
       "openwaters"
     ]
   },
-  "repo": "https://github.com/RyLaird/living-bentonville"
+  "repo": "https://github.com/RyLaird/living-bentonville",
+  "explore": [
+    {
+      "id": "weather",
+      "label": "Riding weather outlook"
+    },
+    {
+      "id": "trails",
+      "label": "Find a trail"
+    },
+    {
+      "id": "eat",
+      "label": "Eat and drink"
+    },
+    {
+      "id": "see",
+      "label": "See Bentonville"
+    },
+    {
+      "id": "ride",
+      "label": "Design my ride",
+      "later": true
+    },
+    {
+      "id": "stay",
+      "label": "Where to stay",
+      "later": true
+    }
+  ]
 }
