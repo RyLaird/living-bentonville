@@ -13,9 +13,10 @@ and say how.
 
 ## Fixed
 
-- [x] Ride bar did not show while riding until the browser's developer tools were opened (a repaint). Likely Chrome on Mac
-      not painting a blurred overlay above the live 3D canvas: the blur is gone and the bar has its own layer.
-      (`web/src/style.css`) Confirm on the Mac.
+- [x] Ride bar did not show while riding until the browser's developer tools were opened. Cause: its styles had been
+      added inside a block that only applies to windows narrower than 900 px; on a wide window the bar was unstyled and
+      fell below the map. Opening the developer tools narrowed the page, so it appeared. Moved out; checked with the real
+      stylesheet at 1440 and 800 px wide. (A first guess, the blur behind the bar, was wrong.) (`web/src/style.css`)
 
 - [x] Names beside place pins showed for layers that were switched off. Now made again whenever a layer is switched, only
       for places whose layer is on; trail system names hide while every trail layer is off. (`web/src/main.ts`)
