@@ -22,6 +22,6 @@ else rm -f "$F.part"; echo "  no newer extract; using the one from $(date -r "$F
 
 "$PY" cities/bentonville/bake/trails_inventory.py > "$R/inventory-$D.txt"
 tail -n +2 "$R/inventory-$D.txt" | head -3
-"$PY" cities/bentonville/bake/oz_compare.py --refresh | tee "$R/compare-$D.txt"
-"$PY" cities/bentonville/bake/trails_merge.py > "$R/merge-$D.txt"
+"$PY" cities/bentonville/bake/trails_merge.py > "$R/merge-$D.txt"          # OpenStreetMap only: what the map uses
+"$PY" cities/bentonville/bake/oz_compare.py --refresh | tee "$R/compare-$D.txt"  # OZ: checking and reports only
 echo "Saved $R/inventory-$D.txt, compare-$D.txt and merge-$D.txt"

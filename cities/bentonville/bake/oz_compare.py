@@ -221,6 +221,31 @@ for p, g, layer, c in live:
                                    'oz_rating': p.get('trlrating', ''), 'oz_type': clean(p.get('trltyptxt')),
                                    'oz_status': p.get('projstatus', ''), 'stroke': '#e8590c', 'stroke-width': 4}})
 
+# relate to the merged trails (OpenStreetMap) for a per-trail report; nothing here is written back to the map files
+seg_f = os.path.join(GEO, 'segments.geojson')
+trail_of = {}
+if os.path.exists(seg_f):
+    for sf in json.load(open(seg_f, encoding='utf8'))['features']:
+        trail_of[sf['id']] = (sf['properties'].get('trail', ''), sf['properties'].get('trail_name', ''))
+per_trail = collections.defaultdict(lambda: {'km': 0.0, 'both': 0.0, 'osm_imba': collections.Counter(), 'oz_imba': collections.Counter(),
+                                             'oz_system': collections.Counter(), 'closed': 0.0, 'one_way': collections.Counter()})
+for o in out:
+    if 'id' not in o or o['id'] not in trail_of:
+        continue
+    pr, t = o['properties'], trail_of[o['id']]
+    pr['trail'], pr['trail_name'] = t
+    L = sum(math.hypot((b[0] - a[0]) * KX, (b[1] - a[1]) * KY) for a, b in zip(o['geometry']['coordinates'], o['geometry']['coordinates'][1:]))
+    r = per_trail[t]
+    r['km'] += L / 1000
+    if pr['status'] == 'both':
+        r['both'] += L / 1000
+        if pr['osm_imba']: r['osm_imba'][pr['osm_imba']] += L
+        if pr['oz_imba']: r['oz_imba'][pr['oz_imba']] += L
+        if pr['oz_name']: r['oz_system'][pr['oz_name']] += L
+        if pr['oz_track'] in ('downhill only', 'uphill only'): r['one_way'][pr['oz_track']] += L
+    if pr['status'] == 'closed in OZ':
+        r['closed'] += L / 1000
+
 json.dump({'type': 'FeatureCollection', 'features': out}, open(os.path.join(GEO, 'compare.geojson'), 'w', encoding='utf8'))
 
 
@@ -261,6 +286,28 @@ if names:
         print(f'  {km(m):5.2f} km  {a}  ->  {b}')
 if direction:
     print('\nOne-way in OZ, on OSM lines: ' + ', '.join(f'{d} {km(m):.1f} km' for d, m in direction.items()))
+
+if per_trail:
+    top = lambda c: c.most_common(1)[0][0] if c else ''
+    rows = [(t, r) for t, r in per_trail.items() if r['both'] >= 0.1]
+    print(f'\n=== Per trail (merged OpenStreetMap trails that OZ also has: {len(rows)}) ===')
+    rated = [(t, r) for t, r in rows if top(r['oz_imba']) and top(r['osm_imba']) != top(r['oz_imba'])]
+    print(f'Trails where OZ\'s difficulty differs from OpenStreetMap\'s or OpenStreetMap has none: {len(rated)}')
+    for (tid, name), r in sorted(rated, key=lambda x: -x[1]['both'])[:25]:
+        print(f'  {r["km"]:5.2f} km  {name:<32} OSM {top(r["osm_imba"]) or "-"}  OZ {top(r["oz_imba"])}')
+    ow = [(t, r) for t, r in rows if r['one_way']]
+    if ow:
+        print(f'Trails OZ marks one-way: {len(ow)}')
+        for (tid, name), r in sorted(ow, key=lambda x: -x[1]['both']):
+            print(f'  {name:<32} {top(r["one_way"])}')
+    cl = [(t, r) for t, r in per_trail.items() if r['closed'] >= 0.05]
+    if cl:
+        print(f'Trails with pieces OZ marks closed: {len(cl)}')
+        for (tid, name), r in sorted(cl, key=lambda x: -x[1]['closed']):
+            print(f'  {r["closed"]:5.2f} km of {r["km"]:.2f}  {name}')
+    print('OZ system for each OZ-covered trail is in compare.geojson (trail, trail_name, oz_name).')
+else:
+    print('\n(run trails_merge.py first for the per-trail report)')
 
 # ---------- what changed since the last run ----------
 rep = os.path.join(GEO, 'reports')

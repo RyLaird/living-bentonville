@@ -1,6 +1,6 @@
 """Join OpenStreetMap's trail pieces into whole trails, and put each trail in its trail system.
 
-Run from the repository root, after trails_inventory.py (and oz_compare.py, if you want the OZ columns):
+Run from the repository root, after trails_inventory.py:
     .geo/venv-world/bin/python cities/bentonville/bake/trails_merge.py
 
 A trail is the pieces that share a name and touch each other. A piece with no name takes the name of the short route
@@ -10,8 +10,8 @@ do not touch become separate trails, each counted under "names on more than one 
 A trail's system is the smallest named park or preserve in OpenStreetMap that holds most of it (trail_areas.geojson).
 Difficulty is the most common mtb:scale:imba along the trail, weighted by length.
 
-Columns from OpenStreetMap can be published with its attribution. Columns that start with oz_ come from the OZ
-database (via compare.geojson), are for checking only, and stay out of anything published until CAST agrees.
+Everything here comes from OpenStreetMap only, so it can go into the map with OpenStreetMap's attribution. This script
+never reads the OZ download: OZ is for checking (oz_compare.py), and stays out of the map until its use is agreed.
 
 Writes, in .geo/bentonville/:
   trails_merged.geojson   one feature per trail, coloured by difficulty for geojson.io
@@ -60,11 +60,8 @@ def weighted_mode(pairs):
 # ---------- inputs ----------
 segs = load('trails.geojson')
 areas = load('trail_areas.geojson', required=False)
-oz_by_way = {f['id']: f['properties'] for f in load('compare.geojson', required=False) if 'id' in f}
 if not areas:
     print('trail_areas.geojson is missing: run trails_inventory.py again for trail systems from OpenStreetMap')
-if not oz_by_way:
-    print('compare.geojson is missing: run oz_compare.py for the oz_ columns')
 
 route_km = collections.Counter()
 for s in segs:
@@ -201,10 +198,6 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
     lines = chains([[c[:2] for c in segs[i]['geometry']['coordinates']] for i in idx])
     kind = weighted_mode(zip((p['kind'] for p in ps), w))
     imba = weighted_mode(zip((p.get('mtb:scale:imba', '') for p in ps), w))
-    oz = [oz_by_way.get(segs[i]['id'], {}) for i in idx]
-    oz_imba = weighted_mode(zip((o.get('oz_imba', '') for o in oz), w))
-    oz_system = weighted_mode(zip((o.get('oz_name', '') for o in oz), w))
-    oz_track = weighted_mode(zip((o.get('oz_track', '') if o.get('oz_track') in ('downhill only', 'uphill only') else '' for o in oz), w))
     name = g if isinstance(g, str) else ''
     props = {
         'id': tid, 'name': name or f'Unnamed {kind}', 'named': bool(name), 'name_from': ps[0]['_name_from'],
@@ -213,8 +206,7 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
         'surface': weighted_mode(zip((p.get('surface', '') for p in ps), w)),
         'system': system_of(lines) if polys else '',
         'osm_ways': [segs[i]['id'] for i in idx],
-        'oz_imba': oz_imba, 'oz_system': oz_system, 'oz_one_way': oz_track,
-        'stroke': '#9c36b5' if kind in PAVED else COLOUR.get(imba or oz_imba, COLOUR['']),
+        'stroke': '#9c36b5' if kind in PAVED else COLOUR.get(imba, COLOUR['']),
         'stroke-width': 2 if kind in PAVED else 3,
     }
     geom = {'type': 'LineString', 'coordinates': lines[0]} if len(lines) == 1 else {'type': 'MultiLineString', 'coordinates': lines}
@@ -224,6 +216,8 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
         sp = {k: v for k, v in s['properties'].items() if not k.startswith('_')}
         seg_out.append({'type': 'Feature', 'id': s['id'], 'geometry': s['geometry'], 'properties': {**sp, 'trail': tid, 'trail_name': props['name']}})
 
+# the map-bound files hold OpenStreetMap data only
+assert not any(k.startswith('oz') for f in trails + seg_out for k in f['properties']), 'OZ data must not reach the map files'
 json.dump({'type': 'FeatureCollection', 'features': trails}, open(os.path.join(GEO, 'trails_merged.geojson'), 'w', encoding='utf8'))
 json.dump({'type': 'FeatureCollection', 'features': seg_out}, open(os.path.join(GEO, 'segments.geojson'), 'w', encoding='utf8'))
 
@@ -244,9 +238,9 @@ for k, ts in sorted(by_kind.items(), key=lambda kv: -sum(t['km'] for t in kv[1])
 
 mtb = [t for t in named if t['kind'] == 'mtb']
 print(f'\nNamed MTB trails: {len(mtb)}, {sum(t["km"] for t in mtb):.0f} km')
-print(f'  difficulty from OpenStreetMap: {sum(1 for t in mtb if t["imba"])} trails;  '
-      f'OZ only: {sum(1 for t in mtb if not t["imba"] and t["oz_imba"])};  none: {sum(1 for t in mtb if not t["imba"] and not t["oz_imba"])}')
-print(f'  in a system from OpenStreetMap: {sum(1 for t in mtb if t["system"])};  OZ system only: {sum(1 for t in mtb if not t["system"] and t["oz_system"])}')
+print(f'  with a difficulty: {sum(1 for t in mtb if t["imba"])} trails ({sum(t["km"] for t in mtb if t["imba"]):.0f} km);  '
+      f'unrated: {sum(1 for t in mtb if not t["imba"])} ({sum(t["km"] for t in mtb if not t["imba"]):.0f} km)')
+print(f'  in a trail system: {sum(1 for t in mtb if t["system"])};  not in one: {sum(1 for t in mtb if not t["system"])}')
 
 print('\nTrail systems (from OpenStreetMap parks and preserves):')
 sysk = collections.defaultdict(list)
@@ -254,17 +248,9 @@ for t in T:
     if t['system']:
         sysk[t['system']].append(t)
 for s, ts in sorted(sysk.items(), key=lambda kv: -sum(t['km'] for t in kv[1]))[:25]:
-    diffs = collections.Counter(t['imba'] or t['oz_imba'] or '?' for t in ts if t['kind'] not in PAVED)
+    diffs = collections.Counter(t['imba'] or '?' for t in ts if t['kind'] not in PAVED)
     print(f'  {s:<40} {len(ts):4} trails {sum(t["km"] for t in ts):6.1f} km   difficulty ' + ' '.join(f'{d}:{n}' for d, n in sorted(diffs.items())))
 
-print('\nOZ systems, for comparison:')
-ozs = collections.defaultdict(list)
-for t in T:
-    if t['oz_system']:
-        ozs[t['oz_system']].append(t)
-for s, ts in sorted(ozs.items(), key=lambda kv: -sum(t['km'] for t in kv[1]))[:15]:
-    osm_names = collections.Counter(t['system'] or '(none)' for t in ts)
-    print(f'  {s:<40} {len(ts):4} trails {sum(t["km"] for t in ts):6.1f} km   OSM system: ' + ', '.join(f'{n} ({c})' for n, c in osm_names.most_common(2)))
 
 split = sorted(((n, c) for n, c in name_count.items() if c > 1), key=lambda x: -x[1])
 print(f'\nNames on more than one trail (pieces that share a name but do not touch): {len(split)}')
@@ -273,7 +259,7 @@ for n, c in split[:15]:
 
 print('\nLongest named trails:')
 for t in sorted(named, key=lambda t: -t['km'])[:20]:
-    print(f'  {t["km"]:5.1f} km  {t["name"]:<32} {t["kind"]:<18} imba {t["imba"] or "-"}  {t["system"] or t["oz_system"] or ""}')
+    print(f'  {t["km"]:5.1f} km  {t["name"]:<32} {t["kind"]:<18} imba {t["imba"] or "-"}  {t["system"]}')
 
 print('\nWrote .geo/bentonville/trails_merged.geojson (coloured: grey 0, green 1, blue 2, black 3, red 4, orange unrated, purple paved)')
 print('  and .geo/bentonville/segments.geojson')
