@@ -1,4 +1,4 @@
-# Living Bentonville backlog
+# Ride Bentonville backlog
 
 What we mean to build, roughly in order. Small quick fixes live in `BUGS.md`. Data rules are in `bake/README.md`: only OpenStreetMap and our own lists go into
 the map; OZ is for checking until its use is agreed.
@@ -122,6 +122,13 @@ the map; OZ is for checking until its use is agreed.
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen
 - [x] "Welcome to Bentonville" words, first draft (welcome card, description, About, search): Ryan to edit in `city.json` → `text`
 - [ ] Ryan's name and link under the title (`city.json` → `by`), and a sharing picture (`static/media/social.jpg`)
+
+## Going public
+
+- [ ] Publish at RideBentonville.com (Ryan's domain): deploy (see `docs/DEPLOY.md`), then set `home` in `city.json`
+- [ ] Add Ride Bentonville to Living World (the engine author's request), keep "Built on Living Boston" in About
+- [ ] Offer the general engine improvements (overlay styles, clickable trails and places, per-city layers and feeds,
+      the launcher) back to living-boston as a pull request, so future engine updates merge cleanly
 
 ## Ride planner (its own page, later)
 
