@@ -66,7 +66,7 @@ the map; OZ is for checking until its use is agreed.
 
 - [x] Click a trail to select the whole trail (not one piece) and show a card: name, system, length, difficulty, surface,
       climb and descent from the terrain, one-way, and a link to the trail in OpenStreetMap (engine: `web/src/live/trails.ts`)
-- [ ] Find a trail by name in search
+- [x] Search finds trails, trail systems and places (and the placeholder speaks of trails)
 - [ ] Elevation profile on the card
 - [ ] Click a system label to fly to it and list its trails by difficulty
 
@@ -100,7 +100,8 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Fill gaps from Overture places (open licence) where OpenStreetMap has none
 - [ ] On a trailhead's card: the trails that start there
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen
-- [ ] "Welcome to Bentonville" words in `city.json` (title, description, About)
+- [x] "Welcome to Bentonville" words, first draft (welcome card, description, About, search): Ryan to edit in `city.json` → `text`
+- [ ] Ryan's name and link under the title (`city.json` → `by`), and a sharing picture (`static/media/social.jpg`)
 
 ## Ride planner (its own page, later)
 

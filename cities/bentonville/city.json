@@ -4,7 +4,7 @@
   "name": "Bentonville",
   "title": "Living Bentonville",
   "region": "Bentonville and Northwest Arkansas",
-  "description": "A miniature Bentonville that runs on the real town's data: its trails, its square and the hills between them.",
+  "description": "A living map of Bentonville, Arkansas: its mountain bike trails, the town square and the Ozark hills between them, built from open data.",
   "tz": "America/Chicago",
   "center": {
     "lat": 36.3726,
@@ -110,7 +110,29 @@
     ]
   ],
   "text": {
-    "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."
+    "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions.",
+    "welcome": "Welcome to Bentonville. Every trail here is on the map: hover or click one to see where it goes, how hard it is and how much it climbs, or ride it from its card.",
+    "about": "Trails, trail systems, trailheads and places come from OpenStreetMap, mapped by local riders and volunteers. The ground is the USGS LiDAR survey of Benton County. The sun and weather follow the real ones.",
+    "gettingAround": "Drag to move, right-drag to turn and tilt, scroll to zoom. Hover or click a trail or a place; on a trail's card, Ride this trail. Press / to search, L for layers.",
+    "searchPlaceholder": "A trail, trail system, place or street",
+    "searchHint": "Try a trail (Lor-Axe), a trail system (Coler), a coffee shop or a street.",
+    "form": "Trails and places are from OpenStreetMap, buildings from open map data, the ground from USGS LiDAR. Colors, windows and trees are stylized.",
+    "more": [
+      "Bentonville's trails are built and cared for by local volunteers and organizations. Ride open trails only, and stay off them when they are wet."
+    ],
+    "credits": [
+      "Map and trails: © ",
+      [
+        "OpenStreetMap contributors",
+        "https://www.openstreetmap.org/copyright"
+      ],
+      " and Overture Maps Foundation. Ground: USGS 3D Elevation Program LiDAR. Weather: ",
+      [
+        "Open-Meteo",
+        "https://open-meteo.com"
+      ],
+      "."
+    ]
   },
   "layers": {
     "hide": [
@@ -174,5 +196,6 @@
       "aishub",
       "openwaters"
     ]
-  }
+  },
+  "repo": "https://github.com/RyLaird/living-bentonville"
 }

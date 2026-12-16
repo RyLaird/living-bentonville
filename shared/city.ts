@@ -65,6 +65,14 @@ export interface City {
     /** what the picture shown with a shared link (static/media/social.jpg, 1200 by 630) is of */
     picture?: string;
     searchHint?: string;
+    /** the search box's placeholder, when the engine's ("A place, route, flight, vessel or event") does not fit */
+    searchPlaceholder?: string;
+    /** the first words of the welcome card, when the engine's (about trains, buses, ferries and planes) do not fit */
+    welcome?: string;
+    /** About's opening, after the description, when the engine's (about vehicles, sun, tide and weather) does not fit */
+    about?: string;
+    /** About's "Getting around", when the engine's does not fit */
+    gettingAround?: string;
     /** where building shapes come from, inside the core model and outside it */
     buildingCore?: string; buildingRest?: string;
     form?: string;
