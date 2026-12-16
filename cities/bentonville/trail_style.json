@@ -1,6 +1,6 @@
 {
   "_about": "How the trail layers look. trail_layers.py reads this. 'use' picks the palette; each colour is [day, night]. 'casing' is the band behind each line (day, night) and its opacity. Widths are pixels up close and far away; 'range' is the camera distance in metres where those apply. Our own file: edit freely, then run trail_layers.py and reload the page.",
-  "use": "sign",
+  "use": "ozark",
   "width": [3.5, 1.2],
   "band": [7.5, 0],
   "range": [1200, 18000],

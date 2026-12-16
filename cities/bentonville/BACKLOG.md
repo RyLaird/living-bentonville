@@ -7,7 +7,8 @@ the map; OZ is for checking until its use is agreed.
 
 - [x] Trail layers on the map, one per difficulty (`bake/trail_layers.py`)
 - [x] Thinner lines when zoomed out, casing, night colours (engine: `web/src/live/overlays.ts` styles)
-- [ ] **Choose a palette.** Three to try in `trail_style.json`: Trail sign, Ozark earth, Topo map. Refine the night colours.
+- [x] Choose a palette: Ozark earth (others kept in `trail_style.json` to compare)
+- [ ] Refine Ozark earth: day and night colours, casing strength
 - [ ] Trails switched on by default (today every added layer starts off)
 - [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
 - [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
