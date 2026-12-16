@@ -81,7 +81,10 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Ride: feel: camera height and lag, a bit of lean in turns, speed easing on climbs and descents
 - [ ] Ride: **parked (Dec 16)**: works, but not yet useful. Ideas that would make it worth it, in order of use:
   - [x] A small 3D rider instead of the dot: low-poly, clay jersey, leans into turns, wheels turn (first, simple version)
-  - [ ] Rider, better: pedalling, a proper model, lit by the scene's sun
+  - [ ] **Ryan's rider model**: a `.glb` (glTF) in `static/models/rider.glb`, about 1.8 m tall, facing -Z (north), wheels
+        named `wheel_front` and `wheel_rear` so they keep turning. The engine loads it in place of the simple rider and
+        keeps the lean into turns (Ryan likes the tilt and movement: keep that feel)
+  - [ ] Rider, better: pedalling, lit by the scene's sun
   - [ ] **Trail preview**: a quick, higher flyover of a trail in 20 to 30 s, steep parts marked on the profile
   - [ ] **Junction callouts**: name the trails you pass ("Pedal Assist on the right") to learn a system before a visit
   - [ ] **Ride a route**: chain trails into a loop from a trailhead (and to coffee after), the bridge to the ride planner
