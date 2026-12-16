@@ -1,0 +1,10 @@
+{
+  "_about": "Names that mean the same trail. trails_merge.py joins pieces under the name on the right. Our own list: edit freely. The original OpenStreetMap names stay on each piece (osm_names).",
+  "aliases": {
+    "Razorback Greenway-BR:US:51": "Razorback Greenway",
+    "Razorback Regional Greenway": "Razorback Greenway"
+  },
+  "patterns": [
+    ["^Tunnel Vision( \\d+)?$", "Tunnel Vision"]
+  ]
+}

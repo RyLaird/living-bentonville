@@ -228,7 +228,8 @@ if os.path.exists(seg_f):
     for sf in json.load(open(seg_f, encoding='utf8'))['features']:
         trail_of[sf['id']] = (sf['properties'].get('trail', ''), sf['properties'].get('trail_name', ''))
 per_trail = collections.defaultdict(lambda: {'km': 0.0, 'both': 0.0, 'osm_imba': collections.Counter(), 'oz_imba': collections.Counter(),
-                                             'oz_system': collections.Counter(), 'closed': 0.0, 'one_way': collections.Counter()})
+                                             'oz_system': collections.Counter(), 'closed': 0.0, 'one_way': collections.Counter(),
+                                             'kind': collections.Counter()})
 for o in out:
     if 'id' not in o or o['id'] not in trail_of:
         continue
@@ -237,6 +238,7 @@ for o in out:
     L = sum(math.hypot((b[0] - a[0]) * KX, (b[1] - a[1]) * KY) for a, b in zip(o['geometry']['coordinates'], o['geometry']['coordinates'][1:]))
     r = per_trail[t]
     r['km'] += L / 1000
+    r['kind'][pr.get('osm_kind', '')] += L
     if pr['status'] == 'both':
         r['both'] += L / 1000
         if pr['osm_imba']: r['osm_imba'][pr['osm_imba']] += L
@@ -291,8 +293,8 @@ if per_trail:
     top = lambda c: c.most_common(1)[0][0] if c else ''
     rows = [(t, r) for t, r in per_trail.items() if r['both'] >= 0.1]
     print(f'\n=== Per trail (merged OpenStreetMap trails that OZ also has: {len(rows)}) ===')
-    rated = [(t, r) for t, r in rows if top(r['oz_imba']) and top(r['osm_imba']) != top(r['oz_imba'])]
-    print(f'Trails where OZ\'s difficulty differs from OpenStreetMap\'s or OpenStreetMap has none: {len(rated)}')
+    rated = [(t, r) for t, r in rows if top(r['kind']) == 'mtb' and top(r['oz_imba']) and top(r['osm_imba']) != top(r['oz_imba'])]
+    print(f'MTB trails where OZ\'s difficulty differs from OpenStreetMap\'s, or OpenStreetMap has none: {len(rated)}')
     for (tid, name), r in sorted(rated, key=lambda x: -x[1]['both'])[:25]:
         print(f'  {r["km"]:5.2f} km  {name:<32} OSM {top(r["osm_imba"]) or "-"}  OZ {top(r["oz_imba"])}')
     ow = [(t, r) for t, r in rows if r['one_way']]

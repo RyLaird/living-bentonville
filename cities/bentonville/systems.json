@@ -1,0 +1,12 @@
+{
+  "_about": "Trail systems that OpenStreetMap does not outline as a named park. trails_merge.py puts a trail in a system by, in order: its name in 'trails' here; the smallest named OpenStreetMap park or preserve holding most of it; then a 'within' rule here (most of the trail inside that town, and of one of 'kinds'). Our own list: edit freely.",
+  "systems": [
+    {
+      "name": "Back 40",
+      "trails": ["Back 40"],
+      "within": "Bella Vista",
+      "kinds": ["mtb", "natural surface", "path, surface unknown"],
+      "todo": "Starting point: every Bella Vista dirt trail outside a mapped park is 'Back 40'. Subdivide later (the Back 40 loop itself, Blowing Springs, Little Sugar, Tunnel Vision area and so on) from riding, signs and local groups, and fix OpenStreetMap as we go."
+    }
+  ]
+}

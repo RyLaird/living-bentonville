@@ -14,6 +14,20 @@ map reads.
 
 All output is in `.geo/bentonville/`, which is not committed.
 
+## Our own lists (in `cities/bentonville/`, committed, ours to publish)
+
+- **`trail_names.json`**: names that mean the same trail (Tunnel Vision 2 to 7 are Tunnel Vision; the Greenway's names).
+- **`systems.json`**: trail systems OpenStreetMap does not outline as a park, by trail name or by town.
+
+## To do
+
+- **Subdivide Back 40.** For now every Bella Vista dirt trail outside a mapped park is "Back 40". Split it into the real
+  systems (the Back 40 loop, Blowing Springs, Little Sugar, the Tunnel Vision area and so on) from riding, signs and
+  local groups, and outline them in OpenStreetMap where they are parks.
+- **One-way trails.** OZ marks 13 trails one-way (Rock Solid, Catapult, Dragon Scales, Climb Line...). Check them on
+  the ground and tag `oneway:bicycle` in OpenStreetMap.
+- **Unrated MTB trails.** Add `mtb:scale:imba` in OpenStreetMap from trail signs, starting with the longest.
+
 ## Running a check
 
 ```sh

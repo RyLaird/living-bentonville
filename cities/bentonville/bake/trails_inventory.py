@@ -53,10 +53,13 @@ def kind(t):
 
 
 def system_area(t):
-    """A named place a trail system can be: a park, preserve or recreation ground."""
+    """A named place a trail system can be: a park, preserve or recreation ground. Town boundaries are kept too, for
+    systems.json rules such as "every trail in Bella Vista"."""
     if 'name' not in t:
         return False
     nm = t['name'].lower()
+    if t.get('boundary') == 'administrative' and t.get('admin_level') == '8':
+        return True
     return (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground') or t.get('boundary') == 'protected_area'
             or t.get('landuse') == 'recreation_ground' or any(w in nm for w in ('preserve', 'trail', 'mtb', 'bike park')))
 
@@ -79,7 +82,7 @@ for o in fp:
             continue
         areas.append({'type': 'Feature', 'geometry': g,
                       'properties': {'name': t['name'], 'leisure': t.get('leisure', ''), 'boundary': t.get('boundary', ''),
-                                     'landuse': t.get('landuse', ''), 'osm': ('way/' if o.from_way() else 'relation/') + str(o.orig_id())}})
+                                     'landuse': t.get('landuse', ''), 'admin_level': t.get('admin_level', '') if t.get('boundary') == 'administrative' else '', 'osm': ('way/' if o.from_way() else 'relation/') + str(o.orig_id())}})
     elif o.is_way():
         t = o.tags
         if t.get('highway') not in TRAIL or t.get('footway') in ('sidewalk', 'crossing') or t.get('area') == 'yes':
