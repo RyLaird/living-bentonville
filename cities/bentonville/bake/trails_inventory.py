@@ -5,6 +5,8 @@ Run from the repository root, after `npm run bake` has downloaded the extract:
 
 Reads .geo/bentonville/osm/region.osm.pbf. Prints a summary and writes every trail inside the city's bounds to
 .geo/bentonville/trails.geojson, with the tags a styled trail layer would need. Sidewalks and crossings are left out.
+Also writes the named parks, preserves and recreation grounds to .geo/bentonville/trail_areas.geojson, which
+trails_merge.py uses to put each trail in its trail system.
 """
 import collections, json, math, os
 import osmium
@@ -14,6 +16,7 @@ CITY = os.path.join(ROOT, 'cities', 'bentonville')
 B = json.load(open(os.path.join(CITY, 'city.json'), encoding='utf8'))['bounds']
 PBF = os.path.join(ROOT, '.geo', 'bentonville', 'osm', 'region.osm.pbf')
 OUT = os.path.join(ROOT, '.geo', 'bentonville', 'trails.geojson')
+AREAS_OUT = os.path.join(ROOT, '.geo', 'bentonville', 'trail_areas.geojson')
 
 TRAIL = {'path', 'cycleway', 'footway', 'track', 'bridleway'}
 UNPAVED = {'dirt', 'ground', 'earth', 'mud', 'rock', 'rocks', 'gravel', 'fine_gravel', 'compacted', 'unpaved', 'grass',
@@ -49,10 +52,35 @@ def kind(t):
     return 'paved path'
 
 
-ways, routes = {}, []
-fp = osmium.FileProcessor(PBF).with_locations()
+def system_area(t):
+    """A named place a trail system can be: a park, preserve or recreation ground."""
+    if 'name' not in t:
+        return False
+    nm = t['name'].lower()
+    return (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground') or t.get('boundary') == 'protected_area'
+            or t.get('landuse') == 'recreation_ground' or any(w in nm for w in ('preserve', 'trail', 'mtb', 'bike park')))
+
+
+ways, routes, areas = {}, [], []
+gj = osmium.geom.GeoJSONFactory()
+fp = osmium.FileProcessor(PBF).with_locations().with_areas()
 for o in fp:
-    if o.is_way():
+    if o.is_area():
+        t = o.tags
+        if not system_area(t):
+            continue
+        try:
+            g = json.loads(gj.create_multipolygon(o))
+        except Exception:
+            continue
+        xs = [c[0] for poly in g['coordinates'] for c in poly[0]]
+        ys = [c[1] for poly in g['coordinates'] for c in poly[0]]
+        if max(xs) < B['west'] or min(xs) > B['east'] or max(ys) < B['south'] or min(ys) > B['north']:
+            continue
+        areas.append({'type': 'Feature', 'geometry': g,
+                      'properties': {'name': t['name'], 'leisure': t.get('leisure', ''), 'boundary': t.get('boundary', ''),
+                                     'landuse': t.get('landuse', ''), 'osm': ('way/' if o.from_way() else 'relation/') + str(o.orig_id())}})
+    elif o.is_way():
         t = o.tags
         if t.get('highway') not in TRAIL or t.get('footway') in ('sidewalk', 'crossing') or t.get('area') == 'yes':
             continue
@@ -95,6 +123,7 @@ for wid, w in ways.items():
                   'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y in w['c']]}})
 
 json.dump({'type': 'FeatureCollection', 'features': feats}, open(OUT, 'w', encoding='utf8'))
+json.dump({'type': 'FeatureCollection', 'features': areas}, open(AREAS_OUT, 'w', encoding='utf8'))
 
 total = tagged['all'] or 1
 print(f"\n{len(ways)} trail ways, {tagged['all']:.0f} km inside the bounds (sidewalks left out)\n")
@@ -112,4 +141,5 @@ for r in sorted(routes, key=lambda r: r['name'])[:40]:
 print('\nLongest named trails:')
 for nm, v in named.most_common(30):
     print(f'  {v:5.1f} km  {nm}')
-print(f'\nWrote {os.path.relpath(OUT, ROOT)}')
+print(f'\n{len(areas)} named parks and preserves')
+print(f'Wrote {os.path.relpath(OUT, ROOT)} and {os.path.relpath(AREAS_OUT, ROOT)}')
