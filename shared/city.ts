@@ -69,6 +69,8 @@ export interface City {
     searchPlaceholder?: string;
     /** the first words of the welcome card, when the engine's (about trains, buses, ferries and planes) do not fit */
     welcome?: string;
+    /** the welcome's first words on a touch screen, when `welcome` speaks of hovering or clicking */
+    welcomeTouch?: string;
     /** About's opening, after the description, when the engine's (about vehicles, sun, tide and weather) does not fit */
     about?: string;
     /** About's whole first paragraph, in place of the description and about together */

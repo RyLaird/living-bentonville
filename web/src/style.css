@@ -62,3 +62,53 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 /* the map's data credit, always visible */
 .attrib{position:absolute;right:10px;bottom:6px;z-index:5;margin:0;padding:2px 7px;border-radius:6px;background:#15191ebf;color:var(--dim);font-size:10.5px;pointer-events:auto}.attrib a,.attrib .lk{color:inherit;font:inherit;text-decoration:none}.attrib a:hover,.attrib .lk:hover{color:var(--ink);text-decoration:underline}
 .soon{margin:0 0 10px;padding-left:18px}.soon li{margin:2px 0}
+
+/* phones: a narrow screen, or a phone on its side. app.ts uses the same query (COMPACT).
+   One "I want to…" button in place of the list, cards as a sheet at the foot of the screen that folds down to its title,
+   larger things to tap, room for the notch and the home bar, and nothing left showing through a card. */
+.grip{display:none}.explore .xk,.explore .xk:hover{cursor:default;background:none;padding:0;border-radius:0}
+@media(max-width:760px),(max-height:500px){
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .rail{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));justify-content:space-between}.ib{width:40px;height:40px}
+  .mast{top:calc(64px + env(safe-area-inset-top));left:calc(16px + env(safe-area-inset-left))}.mast h1{font-size:23px}
+  .compass{top:calc(64px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}
+  .feedbox,.status{left:calc(16px + env(safe-area-inset-left))}.status{bottom:calc(20px + env(safe-area-inset-bottom))}.feedbox{bottom:calc(48px + env(safe-area-inset-bottom))}
+  .attrib{bottom:calc(4px + env(safe-area-inset-bottom));right:calc(6px + env(safe-area-inset-right));font-size:10px}
+  .card{bottom:calc(14px + env(safe-area-inset-bottom))}
+  .x{width:40px;height:40px;right:6px;top:8px;z-index:1}
+  input[type=search],.panel select,.nl input[type=email]{font-size:16px}
+  .chips button{padding:7px 12px}.xlist button{padding:10px 11px;font-size:13.5px}
+  /* the launcher: one button under the title; the list opens below it */
+  .explore{left:calc(12px + env(safe-area-inset-left));top:calc(140px + env(safe-area-inset-top));width:auto;padding:0;gap:4px;background:none;border:0;max-height:calc(100dvh - 210px);overflow-y:auto;overscroll-behavior:contain}
+  .explore .xk,.explore .xk:hover{cursor:pointer;align-self:flex-start;margin:0;padding:9px 16px;border-radius:999px;background:#1f1a14ee;border:1px solid #f4efe12a;color:#f4efe1;font-size:14px;font-weight:550;box-shadow:0 2px 10px #0006}
+  .explore .xk:after{content:'';width:6px;height:6px;margin-left:10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+  .explore.open .xk:after{transform:translateY(1px) rotate(225deg)}
+  .explore:not(.open)>:not(.xk){display:none}
+  .explore.open{width:min(260px,calc(100vw - 24px));padding:8px;border-radius:14px;background:#1f1a14f5;border:1px solid #f4efe11f;box-shadow:0 6px 24px #0008}
+  .explore.open .xk,.explore.open .xk:hover{background:none;border:0;box-shadow:none;padding:4px 8px 6px}
+  .explore button{padding:10px 14px;font-size:14px}
+  /* cards: a sheet at the foot of the screen */
+  .panel,.panel.wide{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:58dvh;border-radius:16px 16px 0 0;background:#15191ef8;padding:24px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 26px #0008;overscroll-behavior:contain;transition:max-height .25s ease-out}
+  .panel.intent{max-height:62dvh}
+  .grip{display:block;position:absolute;left:0;right:0;top:0;height:26px;touch-action:none;cursor:grab}.grip:before{content:'';position:absolute;left:50%;top:8px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#f2eee54d}
+  .panel.peek{max-height:calc(104px + env(safe-area-inset-bottom));overflow:hidden;cursor:pointer}
+  body:has(.panel:not([hidden])) :is(.feedbox,.status,.attrib){visibility:hidden}
+  /* tool drawers: below the tools, over the title and the launcher */
+  .drawer,.d-sources{left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));top:calc(58px + env(safe-area-inset-top));bottom:auto;width:auto;max-width:none;max-height:calc(100dvh - 70px - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:#15191ef8;box-shadow:0 6px 24px #0008;overscroll-behavior:contain}
+  body:has(.drawer:not([hidden])) .drawer{max-height:calc(100dvh - 70px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .drawer:not([hidden])~.panel{display:none}
+  body:has(.drawer:not([hidden])) :is(.mast,.compass,.explore,.feedbox,.status){visibility:hidden}
+  /* riding a trail: the bar spans the foot of the screen; the trail's card waits until the ride ends */
+  body:has(#ridebar) :is(.panel,.explore,.feedbox,.status,.attrib){display:none}
+}
+@media(max-width:760px){
+  #ridebar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none;justify-content:flex-start;gap:6px;padding:10px 12px}
+  #ridebar .tt{width:auto;flex:1 1 100%}#ridebar .prof{flex:1 1 100%;width:100%;height:34px}#ridebar .speeds{margin-right:auto}#ridebar button{padding:8px 12px;font-size:13px}
+}
+/* a phone on its side: the card stands at the right instead of covering the bottom half */
+@media(max-height:500px) and (min-width:761px){
+  .rail{left:auto;justify-content:flex-start}.mast{top:calc(14px + env(safe-area-inset-top))}.explore{top:calc(92px + env(safe-area-inset-top));max-height:calc(100dvh - 140px)}
+  .panel,.panel.wide,.panel.intent{left:auto;right:calc(8px + env(safe-area-inset-right));top:calc(58px + env(safe-area-inset-top));bottom:8px;width:360px;max-height:none;border-radius:13px;padding-bottom:16px}
+  .grip{display:none}.panel.peek{max-height:none}
+  .drawer,.d-sources{left:auto;width:360px}
+}
