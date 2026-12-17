@@ -55,7 +55,7 @@ the map; OZ is for checking until its use is agreed.
 
 ## Weather for planning
 
-- [ ] Current weather is already shown. Add a **forecast for planning a trip**: the weekend or next few days, with rain,
+- [x] Current weather is already shown. Add a **forecast for planning a trip** (done: Riding weather outlook): the weekend or next few days, with rain,
       wind and temperature by day, and what that means for trail conditions after rain. Open-Meteo's forecast is open
       and needs no key (check terms and attribution).
 
