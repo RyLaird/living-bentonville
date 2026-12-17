@@ -29,7 +29,8 @@ the map; OZ is for checking until its use is agreed.
       Looked at Dec 16: better, more detailed, higher hills; some artifacts remain. Keeping it.
 - [x] Climb and descent from the 2 m LiDAR at bake time (`bake/trail_climb.py`): every 2 m, smoothed over 10 m, counted past
       0.3 m like a GPS app; the card and the ride bar use it. Undercounts tightly packed whoops, as GPS apps do
-- [ ] Real tree canopy from LiDAR height above ground (as Boston does), so Slaughter Pen and Coler stand in real woods
+- [x] Real tree canopy from LiDAR height above ground (as Boston does), so Slaughter Pen and Coler stand in real woods
+      (Dec 17: `bake/canopy.py` makes `hag2.npy`; the bake plants a tree at each canopy top; check it after the bake)
 - [ ] Newer Arkansas LiDAR (2023 onward) when it reaches the Planetary Computer or via the USGS National Map
 
 ## Trail status (high priority)

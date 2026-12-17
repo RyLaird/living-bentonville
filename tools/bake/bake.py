@@ -504,6 +504,25 @@ for g, cl, mat, w, br, lyr, one, nl, name, link, lit in ROADS:
         LIGHTS[(int(pt.x // TILE), int(pt.y // TILE))].append((float(pt.x), float(pt.y)))
 LIGHTS = {k: np.array(v[:1200]) for k, v in LIGHTS.items()}
 
+# Real canopy, when the city has LiDAR height above ground (<geo>/ras/hag2.npy: uint16 decimetres on a 2 m grid, 65535
+# where no survey reached; Bentonville's canopy.py makes it): a tree at each canopy top, as Boston's own bake does.
+# Where the raster has no data, or a city has none, trees are scattered through woods and parks as below.
+HAG = np.load(GEO + '/ras/hag2.npy', mmap_mode='r') if os.path.exists(GEO + '/ras/hag2.npy') else None
+if HAG is not None: log('canopy from LiDAR height above ground', HAG.shape)
+def lidar_trees(tx, ty, kill):
+    """Canopy tops in a 1 km tile as (x, n, height) in tile metres, or None where the raster does not cover it."""
+    x0, n0 = tx * TILE, ty * TILE; r0 = int((N_END - (n0 + TILE)) / 2); c0 = int((x0 - GX0) / 2)
+    if HAG is None or r0 < 0 or c0 < 0 or r0 + 500 > HAG.shape[0] or c0 + 500 > HAG.shape[1]: return None
+    raw = np.asarray(HAG[r0:r0 + 500, c0:c0 + 500])
+    if (raw == 65535).mean() > 0.5: return None
+    H = raw.astype('f4') / 10; H[raw == 65535] = 0
+    if kill: H[rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=Affine(2, 0, x0, 0, -2, n0 + TILE), dtype='u1').astype(bool)] = 0
+    S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 40) & (S > 1.6)
+    rr, cc = np.where(peak)
+    pts = np.column_stack([cc * 2 + 1 + np.sin(rr * 12.9 + cc * 7.7) * .9, TILE - (rr * 2 + 1) + np.cos(rr * 3.3 + cc * 9.1) * .9, H[rr, cc]])
+    if len(pts) > 5200: pts = pts[np.argsort((rr * 7919 + cc * 104729) % 100003)[:5200]]
+    return [tuple(map(float, p)) for p in pts]
+
 # Canopy areas for organic tree synthesis in woods, parks & nature reserves 
 CANOPY_DENSITY = {'wood': 18.0, 'park': 28.0, 'reserve': 34.0, 'golf': 48.0, 'scrub': 42.0, 'cemetery': 38.0}
 
@@ -586,11 +605,17 @@ def building_tile(tx, ty):
         if M.n: write(f'{OUT}/m/{tx}_{ty}.bin', {}, M.secs())
         out = (tx, ty, B.n, M.n)
 
-    # ---- trees: OSM tree nodes + organic woodland/park canopy scatter
-    pts_list = []
-    for px, py, ph in OSM_TREES.get((tx, ty), []):
+    # ---- trees: canopy tops from LiDAR where the city has it; else OSM tree nodes + organic woodland/park canopy scatter
+    lk = None
+    if HAG is not None:
+        lk = list(bld_geoms) + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
+        lk += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 5]
+        lk += [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')]
+    lt = lidar_trees(tx, ty, lk) if HAG is not None else None
+    pts_list = list(lt) if lt is not None else []
+    for px, py, ph in (OSM_TREES.get((tx, ty), []) if lt is None else []):
         pts_list.append((px - x0, py - n0, ph))
-    canopy_hits = [k for k in ar_tree.query(bx, predicate='intersects') if AREAS[k][1] in CANOPY_DENSITY]
+    canopy_hits = [k for k in ar_tree.query(bx, predicate='intersects') if AREAS[k][1] in CANOPY_DENSITY] if lt is None else []
     if canopy_hits:
         kill = list(bld_geoms)
         kill += [shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')]

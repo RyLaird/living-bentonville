@@ -16,6 +16,9 @@ PY=$ROOT/.geo/venv-world/bin/python; B=cities/bentonville/bake
 R=$G/ras; mkdir -p "$R"
 if [ "${WORLD:-}" != 1 ]; then
   "$PY" $B/lidar.py "$G/lidar" "$R"
+  # tree canopy: height above ground, for a tree at each real canopy top (about 1 GB more, downloaded once)
+  [ ! -f "$R/hag2_lidar.npy" ] || mv "$R/hag2_lidar.npy" "$R/hag2.npy"
+  "$PY" $B/canopy.py "$G/lidar-hag" "$R" || echo "canopy: skipped (trees scattered by guesswork this time)"
   # keep the worldwide ground aside once, then let fill_dtm build the LiDAR one (worldwide only in its gaps)
   [ -f "$R/dtm10f_world.npy" ] || { [ -f "$R/dtm10f.npy" ] && mv "$R/dtm10f.npy" "$R/dtm10f_world.npy"; } || true
   rm -f "$R/dtm10f.npy"
@@ -23,6 +26,7 @@ if [ "${WORLD:-}" != 1 ]; then
 else
   # the worldwide ground: set any LiDAR ground aside, and put the worldwide one back if we kept it
   [ ! -f "$R/dtm10.npy" ] || mv "$R/dtm10.npy" "$R/dtm10_lidar.npy"
+  [ ! -f "$R/hag2.npy" ] || mv "$R/hag2.npy" "$R/hag2_lidar.npy"
   if [ -f "$R/dtm10f_world.npy" ]; then cp "$R/dtm10f_world.npy" "$R/dtm10f.npy"; elif grep -qs LiDAR "$R/ground.txt"; then rm -f "$R/dtm10f.npy"; fi
   echo "ground: worldwide (Terrarium)" > "$R/ground.txt"
 fi
