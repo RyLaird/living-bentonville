@@ -14,6 +14,13 @@ set -e
 PY=$ROOT/.geo/venv-world/bin/python; B=cities/bentonville/bake
 [ -x "$PY" ] || { uv venv -q --python 3.12 "$ROOT/.geo/venv-world"; uv pip install -q --python "$PY" -r tools/bake/requirements.txt; }
 R=$G/ras; mkdir -p "$R"
+# When the map's bounds (city.json) change, everything clipped to the old bounds is made again; downloads are kept.
+BOUNDS=$("$PY" -c "import json;print(json.load(open('cities/bentonville/city.json'))['bounds'])")
+if [ "$(cat "$G/bounds.txt" 2>/dev/null)" != "$BOUNDS" ] && [ -s "$G/osm/layers.pkl" ]; then
+  echo "bounds changed: clipping again (downloads kept)"
+  rm -f "$G"/overture/*.parquet "$G/osm/layers.pkl" "$R"/dtm10*.npy "$R"/hag2*.npy "$R"/height*.npy "$G/lidar/manifest.json" "$G/lidar-hag/manifest.json"
+fi
+echo "$BOUNDS" > "$G/bounds.txt"
 if [ "${WORLD:-}" != 1 ]; then
   "$PY" $B/lidar.py "$G/lidar" "$R"
   # tree canopy: height above ground, for a tree at each real canopy top (about 1 GB more, downloaded once)
