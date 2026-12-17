@@ -68,6 +68,12 @@ the map; OZ is for checking until its use is agreed.
       Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
 - [x] Find a trail: difficulty, length and system filters; the list flies to a trail
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
+- [ ] **Eat and drink, built around a ride day** (Eat and drink is only a small start today):
+  - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time
+  - [ ] Refuel midway: food and drink near the trails or on the way between systems (the Greenway links many)
+  - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted
+  - [ ] Opening hours read properly ("open now", "opens 7 am"), distance by trail or path, not as the crow flies
+  - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
 - [ ] Find a trail: matching trails light up on the map while the card is open
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
 - [ ] Launcher on phones and small screens (collapse to one button)
