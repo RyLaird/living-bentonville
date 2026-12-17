@@ -144,7 +144,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] Click a trail to select the whole trail (not one piece) and show a card: name, system, length, difficulty, surface,
       climb and descent from the terrain, one-way, and a link to the trail in OpenStreetMap (engine: `web/src/live/trails.ts`)
 - [x] Search finds trails, trail systems and places (and the placeholder speaks of trails)
-- [ ] Elevation profile on the card
+- [x] Elevation profile on the card (Dec 17: main line, hover marks the spot on the map, steepest 100 m up and down)
 - [ ] Click a system label to fly to it and list its trails by difficulty
 
 ## Ride a trail

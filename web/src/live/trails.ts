@@ -59,6 +59,27 @@ export class Trails {
     const r = { climb, descent }; this.stat.set(i, r); return { ...r, measured: false };
   }
 
+  /** Height along the trail's longest line every 10 m (a branching trail shows its main line): distance from its start,
+   *  ground height, and the map point. */
+  profile(i: number): { d: number[]; y: number[]; x: number[]; n: number[] } | null {
+    const have = this.prof.get(i); if (have !== undefined) return have;
+    const t = this.list[i]; let out: { d: number[]; y: number[]; x: number[]; n: number[] } | null = null;
+    if (t?.lines.length) {
+      const s = t.lines.reduce((a, b) => (b.length > a.length ? b : a)), d: number[] = [], y: number[] = [], x: number[] = [], n: number[] = []; let D = 0;
+      for (let k = 0; k + 3 < s.length; k += 2) { const L = Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]), m = Math.max(1, Math.ceil(L / 10)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const px = s[k] + ((s[k + 2] - s[k]) * j) / m, pn = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m; d.push(D + (L * j) / m); y.push(this.height(px, -pn)); x.push(px); n.push(pn); } D += L; }
+      if (d.length > 2 && D > 50) out = { d, y, x, n };
+    }
+    this.prof.set(i, out); return out;
+  }
+  private prof = new Map<number, { d: number[]; y: number[]; x: number[]; n: number[] } | null>();
+
+  /** A dot on the map at a point of the selected trail (the profile's hover), or none. */
+  mark(p: [number, number] | null) {
+    if (!this.dot) { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); this.dot = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe9c98c, size: 11, sizeAttenuation: false, depthTest: false, transparent: true })); this.dot.renderOrder = 48; this.dot.frustumCulled = false; this.scene.add(this.dot); }
+    this.dot.visible = !!p; if (p) { this.dot.position.set(p[0], this.height(p[0], -p[1]) + 3, -p[1]); this.dot.updateMatrixWorld(true); }
+  }
+  private dot: THREE.Points | null = null;
+
   /** Draw one trail brighter and wider over the rest, or none. */
   highlight(i: number | null) {
     this.drop(this.hl); this.hl = null; this.selId = i; if (i != null && i === this.hvId) { this.drop(this.hv); this.hv = null; this.hvId = null; }
