@@ -236,7 +236,7 @@
   "explore": [
     {
       "id": "weather",
-      "label": "Check upcoming ride weather"
+      "label": "Check the weather"
     },
     {
       "id": "trails",
