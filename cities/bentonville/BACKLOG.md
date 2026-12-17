@@ -74,6 +74,15 @@ the map; OZ is for checking until its use is agreed.
   - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted
   - [ ] Opening hours read properly ("open now", "opens 7 am"), distance by trail or path, not as the crow flies
   - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
+  - [ ] Bike friendliness rating for each eat and drink place (Ryan, from local knowledge): bike racks, room to lean
+        a bike, patio, ride-in welcome, near a trail or the Greenway. Kept in our own list (e.g. bike_friendly.json,
+        by OSM id), shown on the card and usable as a filter
+  - [ ] Grab a beer during your ride: bars and breweries on or right beside the trails and Greenway, for a mid-ride stop
+  - [ ] Bars as their own kind, separate from breweries: today bars, pubs, beer gardens, breweries, distilleries and
+        wineries all share the "drinks" pin. Split into Breweries and Bars (own pin pictogram and list section)
+  - [ ] Bars feel missing (Ryan): check how many bars OSM has around Bentonville against a local list; likely gaps are
+        bars not mapped in OSM, or places tagged restaurant that are really bars. Add missing ones to our own list or
+        fix them in OSM
 - [x] Focus: an intent brings its places forward (pins 1.4 times larger, names kept) and fades other places to 30%; trails
       stay as they are. Rent a bike: bike shops forward, trailheads kept, camera fits the shops. Eat and drink: coffee,
       breweries and food forward. Closing the card or choosing something else puts everything back.
