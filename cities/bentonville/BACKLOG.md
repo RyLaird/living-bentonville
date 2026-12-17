@@ -92,6 +92,8 @@ the map; OZ is for checking until its use is agreed.
     - [x] Drinks pin redrawn as a pint glass (the old mug read as coffee at pin size, so bars looked missing)
     - [x] Places list (places_local.json, first version): adds, fixes, retire, ratings on the card; bake prints
           checks. Ratings as filters and a during/after-ride list still to do
+    - [ ] Rating rounds: Claude sends Ryan a short list (e.g. drinks near the Greenway, unrated first); Ryan writes back
+          what he knows in plain words; Claude turns it into places_local.json entries. Ryan can also edit the file directly
     - [ ] Places list, more: our own file of additions, renames, retirements by OSM id, plus Ryan's ratings per place:
           bikeability, during ride, after ride, patio, bike rack. Merged in the bake, shown on cards, usable as filters
     - Needs: our own places list (add, rename, retire by OSM id) merged in the bake, so stale or missing places can be

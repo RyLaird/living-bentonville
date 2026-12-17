@@ -12,9 +12,8 @@
       "name": "Bentonville Taproom",
       "kind": "drinks",
       "what": "Bar",
-      "lat": 36.3718,
-      "lon": -94.209,
-      "check": "approximate spot from the address: confirm the pin",
+      "lat": 36.3718595,
+      "lon": -94.2112639,
       "addr": "109 S Main St",
       "web": "https://downtownbentonville.org/explore/bentonville-taproom",
       "note": "Local craft beer, cider and wine just off the square."
@@ -23,9 +22,8 @@
       "name": "Stoic Brews Alternative",
       "kind": "drinks",
       "what": "Brewery",
-      "lat": 36.3662,
-      "lon": -94.21,
-      "check": "approximate spot from the address: confirm the pin",
+      "lat": 36.3670918,
+      "lon": -94.2132049,
       "addr": "410 SW A St, Suite 8",
       "web": "https://downtownbentonville.org/explore/stoic-brews-alternative",
       "note": "Arkansas's first gluten-free brewery."
