@@ -35,7 +35,7 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void }) {
     this.opts = new DisplayOptions(en, this.panel);
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
@@ -65,7 +65,7 @@ export class App {
   renderFeed() { if (this.feedEl.hidden) return; const items = this.feedItems(), now = this.clock.now(), key = items.map((i) => i.id + i.text).join('|') + this.hood; if (key !== this.feedKey) { const had = new Set([...this.feedEl.children].map((c) => (c as any).k)); this.feedKey = key; this.feedEl.replaceChildren(...items.map((i) => { const li = h('li', { class: i.c + (had.size && !had.has(i.id) ? ' new' : '') }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))); (li as any).k = i.id; (li as any).ts = i.t; return li; })); if (!items.length) this.feedEl.append(h('li', { class: 'quiet' }, 'Nothing notable right now.')); } else for (const li of this.feedEl.children) { const tm = li.querySelector('time'); if (tm) tm.textContent = ago(now - (li as any).ts); } }
   // ------------------------------------------------------------ selection
   select(s: Sel | null, fly = false) {
-    this.hooks.trails?.highlight(s?.t === 'trail' ? s.id : null); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    this.hooks.trails?.highlight(s?.t === 'trail' ? s.id : null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } if (s.t === 'trail') return this.hooks.trails?.center(s.id) ?? null; if (s.t === 'intent') return null; return [s.x, s.z]; }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
@@ -111,7 +111,17 @@ export class App {
   }
   private obs(o: Observation): (Node | null)[] { const C = { observed: 'Observed fact', correlation: 'Correlation: these happened together. One may not have caused the other', inferred: 'Inferred explanation: a plausible guess, not a reported fact' } as const; const ev = o.evidence.map((id) => this.live.events.get(id) ?? this.live.entities.get(id)).filter(Boolean) as (CityEvent | Entity)[]; return [h('p', { class: 'kick' }, 'City activity'), h('h2', { class: 'obs' }, o.text), h('p', { class: 'cert ' + o.certainty }, C[o.certainty]), ev.length ? h('div', { class: 'ev' }, h('h3', {}, 'Based on'), ...ev.slice(0, 8).map((e) => h('button', { onclick: () => this.select('title' in e ? { t: 'event', id: e.id } : { t: 'entity', id: e.id }, true) }, 'title' in e ? e.title : e.label))) : null, h('p', { class: 'prov' }, `${fWhen(o.t, this.clock.now())} · ${o.sources.map((s) => this.srcName(s)).join(', ')}`)]; }
   // ---- "I want to...": ways in by intent (city.json explore). Each sets the map up and opens a card in the panel.
-  private finder = { diff: 'any', len: 'any', sys: '' };
+  private finder = { diff: 'any', len: 'any', sys: '' }; private focusOf: string | null = null;
+  /** the kinds of place each intent brings forward */
+  private static FOCUS: Record<string, string[]> = { rent: ['bike-shops'], eat: ['coffee', 'drinks', 'food'] };
+  /** kinds of place kept as they are (not faded) while an intent has the focus: what its card refers to */
+  private static CONTEXT: Record<string, string[]> = { rent: ['trailheads'] };
+  private setFocus(id: string | null) { this.focusOf = id; this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
+  /** Fly to fit these places in view. */
+  private fit(ps: { x: number; north: number }[]) {
+    if (!ps.length) return; const xs = ps.map((p) => p.x), ns = ps.map((p) => p.north), x0 = Math.min(...xs), x1 = Math.max(...xs), n0 = Math.min(...ns), n1 = Math.max(...ns);
+    this.en.rig.flyTo({ x: (x0 + x1) / 2, z: -(n0 + n1) / 2, dist: Math.min(14000, Math.max(1600, Math.max(x1 - x0, n1 - n0) * 1.5)), tilt: 45 });
+  }
   renderExplore() {
     const list = CITY.explore ?? []; if (!list.length || document.querySelector('.explore')) return;
     const el = h('nav', { class: 'explore', 'aria-label': 'I want to' }, h('p', { class: 'xk' }, 'I want to…'),
@@ -124,6 +134,7 @@ export class App {
     if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
     if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
     this.select({ t: 'intent', id });
+    if (!x.later && App.FOCUS[id]) { this.setFocus(id); if (id === 'rent') this.fit((this.hooks.places?.list ?? []).filter((p) => p.layer === 'bike-shops')); }
   }
   private intent(id: string): (Node | null)[] {
     const x = (CITY.explore ?? []).find((e) => e.id === id), title = x?.label ?? '';

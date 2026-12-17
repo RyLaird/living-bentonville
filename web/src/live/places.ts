@@ -27,7 +27,7 @@ const PIN_PX = 34, SIGN_PX = 42;
 
 export class Places {
   list: MapPlace[] = []; style: PlaceStyle | null = null; private grid = new Map<number, number[]>();
-  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial }[] = [];
+  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial; px: number }[] = []; focused: string[] | null = null; context: string[] = [];
   constructor(private scene?: THREE.Scene, private height?: (x: number, z: number) => number, private night?: () => number) {}
 
   async load(): Promise<boolean> {
@@ -58,12 +58,20 @@ export class Places {
     if (!this.sets.length || !this.height) return null; const v = new THREE.Vector3(); let best: number | null = null, bd = Infinity;
     const on = new Map(this.sets.map((s) => [s.layer, s.obj.visible]));
     this.list.forEach((p, i) => {
-      if (on.get(p.layer ?? '') === false) return; const sign = this.shape(p.layer) === 'sign', h = sign ? SIGN_PX : PIN_PX, w = h * (sign ? 0.8 : 0.75);
+      if (on.get(p.layer ?? '') === false) return; const sign = this.shape(p.layer) === 'sign', h = (sign ? SIGN_PX : PIN_PX) * this.grow(p.layer), w = h * (sign ? 0.8 : 0.75);
       v.set(p.x, this.height!(p.x, -p.north) + 1, -p.north).project(cam); if (v.z > 1) return; const px = ((v.x + 1) / 2) * W, py = ((1 - v.y) / 2) * H;
-      if (sx < px - w / 2 || sx > px + w / 2 || sy < py - h || sy > py + 2) return; const d = Math.hypot(sx - px, sy - (py - h * 0.62)); if (d < bd) { bd = d; best = i; }
+      if (sx < px - w / 2 || sx > px + w / 2 || sy < py - h || sy > py + 2) return; const d = Math.hypot(sx - px, sy - (py - h * 0.62)) * (this.focused && !this.focused.includes(p.layer ?? '') ? 3 : 1); if (d < bd) { bd = d; best = i; }
     });
     return best;
   }
+
+  /** Bring some kinds of place forward (larger, full strength), keep `context` kinds as they are, and fade the rest;
+   *  null puts every kind back. */
+  focus(layers: string[] | null, context: string[] = []) {
+    this.focused = layers && layers.length ? layers : null; this.context = this.focused ? context : [];
+    for (const s of this.sets) { const on = !this.focused || this.focused.includes(s.layer), keep = on || context.includes(s.layer); s.mat.size = s.px * 2 * (this.focused && on ? 1.4 : 1); s.mat.opacity = keep ? 1 : 0.3; s.obj.renderOrder = this.focused && on ? 49 : 48; }
+  }
+  private grow(layer?: string) { return this.focused?.includes(layer ?? '') ? 1.4 : 1; }
 
   /** Each frame: markers follow their layer's switch and soften after dark. */
   frame() {
@@ -78,7 +86,7 @@ export class Places {
       const P: number[] = []; for (const p of ps) P.push(p.x, this.height!(p.x, -p.north) + 1, -p.north);
       const mat = new THREE.PointsMaterial({ map: tex, size: px * 2, sizeAttenuation: false, transparent: true, alphaTest: 0.04, depthTest: false, depthWrite: false });
       const obj = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)), mat); obj.renderOrder = 48; obj.frustumCulled = false;
-      this.scene!.add(obj); this.sets.push({ layer, obj, mat });
+      this.scene!.add(obj); this.sets.push({ layer, obj, mat, px });
     }
   }
 

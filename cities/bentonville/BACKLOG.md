@@ -74,6 +74,9 @@ the map; OZ is for checking until its use is agreed.
   - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted
   - [ ] Opening hours read properly ("open now", "opens 7 am"), distance by trail or path, not as the crow flies
   - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
+- [x] Focus: an intent brings its places forward (pins 1.4 times larger, names kept) and fades other places to 30%; trails
+      stay as they are. Rent a bike: bike shops forward, trailheads kept, camera fits the shops. Eat and drink: coffee,
+      breweries and food forward. Closing the card or choosing something else puts everything back.
 - [ ] Find a trail: matching trails light up on the map while the card is open
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
