@@ -27,7 +27,7 @@ const PIN_PX = 34, SIGN_PX = 42;
 
 export class Places {
   list: MapPlace[] = []; style: PlaceStyle | null = null; private grid = new Map<number, number[]>();
-  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial; px: number }[] = []; focused: string[] | null = null; context: string[] = [];
+  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial; px: number; dim?: boolean }[] = []; focused: string[] | null = null; context: string[] = [];
   constructor(private scene?: THREE.Scene, private height?: (x: number, z: number) => number, private night?: () => number) {}
 
   async load(): Promise<boolean> {
@@ -69,14 +69,14 @@ export class Places {
    *  null puts every kind back. */
   focus(layers: string[] | null, context: string[] = []) {
     this.focused = layers && layers.length ? layers : null; this.context = this.focused ? context : [];
-    for (const s of this.sets) { const on = !this.focused || this.focused.includes(s.layer), keep = on || context.includes(s.layer); s.mat.size = s.px * 2 * (this.focused && on ? 1.4 : 1); s.mat.opacity = keep ? 1 : 0.3; s.obj.renderOrder = this.focused && on ? 49 : 48; }
+    for (const s of this.sets) { const on = !this.focused || this.focused.includes(s.layer), keep = on || context.includes(s.layer); s.mat.size = s.px * 2 * (this.focused && on ? 1.4 : 1); s.dim = !keep; s.obj.renderOrder = this.focused && on ? 49 : 48; }
   }
   private grow(layer?: string) { return this.focused?.includes(layer ?? '') ? 1.4 : 1; }
 
   /** Each frame: markers follow their layer's switch and soften after dark. */
   frame() {
-    const k = 1 - (this.style?.night ?? 0.3) * (this.night?.() ?? 0);
-    for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k); }
+    const n = this.night?.() ?? 0, k = 1 - (this.style?.night ?? 0.3) * n, fade = 0.65 + (0.3 - 0.65) * n; // pins outside a focus: lighter fade by day, stronger after dark
+    for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k); s.mat.opacity = s.dim ? fade : 1; }
   }
 
   private async draw() {
