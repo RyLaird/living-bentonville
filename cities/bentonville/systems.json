@@ -21,5 +21,12 @@
     "Coler MTB Park": "Coler",
     "Handcut Hollow MTB Park": "Handcut Hollow",
     "Oz Trails Bike Park": "OZ Trails Bike Park"
+  },
+  "label_at": {
+    "_about": "Where a system's name goes on the map, as lat and lon, when the middle of its trails is the wrong spot (Ryan's picks).",
+    "Slaughter Pen MTB Park": {
+      "lat": 36.4086761,
+      "lon": -94.2133105
+    }
   }
 }

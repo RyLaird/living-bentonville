@@ -59,6 +59,7 @@ PLACE_LAYERS = [
 LABEL_MIN_KM = 3  # a trail system gets a name on the map when it has at least this much dirt trail
 SYS = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'systems.json'), encoding='utf8'))
 LABEL_AS = SYS.get('labels', {})
+LABEL_AT = SYS.get('label_at', {})
 BY_IMBA = {'0': 'mtb-easiest', '1': 'mtb-easy', '2': 'mtb-intermediate', '3': 'mtb-difficult', '4': 'mtb-extreme'}
 
 
@@ -140,6 +141,7 @@ for name, ps in sys_pts.items():
         continue
     cx, cn = sum(x * w for x, _, w in ps) / total, sum(n * w for _, n, w in ps) / total
     x, n, _ = min(ps, key=lambda q: (q[0] - cx) ** 2 + (q[1] - cn) ** 2)
+    if isinstance(LABEL_AT.get(name), dict): x, n = fwd(LABEL_AT[name]['lon'], LABEL_AT[name]['lat'])  # a spot chosen by hand
     labels.append({'n': LABEL_AS.get(name, name), 'x': round(x, 1), 'north': round(n, 1), 'size': round(total, 1)})
 labels.sort(key=lambda l: -l['size'])
 
