@@ -76,6 +76,10 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
 - [ ] Find a trail: matching trails light up on the map while the card is open
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
+- [ ] **Rent a bike** (a launcher entry): bike rental shops and rental stations on the map and listed, with what they rent
+      (mountain bikes, e-bikes, kids' bikes) and hours where known, nearest to trailheads or to the visitor's stay.
+      OpenStreetMap has shops tagged as renting (`service:bicycle:rental`) and rental stations (`amenity=bicycle_rental`);
+      check coverage against the shops Ryan knows, and add missing ones in OpenStreetMap
 - [ ] Launcher on phones and small screens (collapse to one button)
 - [ ] Open-Meteo's free tier is non-commercial: a paid plan if the site ever sells or shows ads
 
