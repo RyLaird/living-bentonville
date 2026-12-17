@@ -233,6 +233,10 @@
   "by": {
     "name": "Ryan"
   },
+  "labels": {
+    "streetZoom": 1.5,
+    "trailZoom": 1.5
+  },
   "world": false,
   "byline": false,
   "repo": "https://github.com/RyLaird/living-bentonville",
