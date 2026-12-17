@@ -94,6 +94,21 @@ the map; OZ is for checking until its use is agreed.
           checks. Ratings as filters and a during/after-ride list still to do
     - [ ] Rating rounds: Claude sends Ryan a short list (e.g. drinks near the Greenway, unrated first); Ryan writes back
           what he knows in plain words; Claude turns it into places_local.json entries. Ryan can also edit the file directly
+    - [ ] More things to know about a place (brainstorm Dec 16; decide later which become places_local.json fields).
+          Ryan's favourites: the local feel and timing.
+      - Local feel (favourite): rider hangout (where local riders really go, group rides start or end there); events
+        (group rides, race watch parties, trivia); known for (the one thing to order, in Ryan's words); diet
+        (gluten-free, vegetarian, non-alcoholic beer on tap)
+      - Timing (favourite): open early (coffee before a sunrise ride, kitchen late after a night ride); busy times
+        ("packed Saturday after 11"); seasonal (patio closed in winter, summer hours)
+      - Getting there on a bike: trail access (on a trail, short ride off, or road ride; nearest trail or Greenway
+        entrance); ride-in route that avoids busy roads; bike parking (rack size, covered, in view of the patio, bike
+        valet on event days); muddy-rider welcome (walk in in kit and muddy shoes?)
+      - Mid-ride practicalities: water refill, public restrooms, repair stand or pump nearby; quick or slow (grab and
+        go vs an hour's sit-down); shade and outdoor seating where you can watch your bike
+      - After the ride: room for a group without a reservation; hose or wash station, showers nearby; food trucks on
+        site; kid and dog friendly
+      - Upkeep: last checked date per entry so stale info shows; closed-for-good flag (kept in our records, off the map)
     - [ ] Places list, more: our own file of additions, renames, retirements by OSM id, plus Ryan's ratings per place:
           bikeability, during ride, after ride, patio, bike rack. Merged in the bake, shown on cards, usable as filters
     - Needs: our own places list (add, rename, retire by OSM id) merged in the bake, so stale or missing places can be
