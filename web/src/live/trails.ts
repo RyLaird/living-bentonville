@@ -29,6 +29,8 @@ export class Trails {
     } catch { return false; }
   }
 
+  /** Is the trail's layer on? */
+  visible(t: Trail) { return this.shown(t); }
   private shown(t: Trail) { const l = t.layer ? LAYERS.find((x) => x.overlay === t.layer) : null; return !l || l.on; }
 
   /** The trail nearest to the ground point (x, z) within `tol` metres, among those shown. */
@@ -63,6 +65,13 @@ export class Trails {
     this.hl = i == null ? null : this.draw(i, [[10, '#1f1a14', 0.45], [4.5, '#fff6dc', 1]], 47);
   }
 
+  /** A warm glow on a set of trails (the Find a trail matches), or none. Redrawn only when the set changes. */
+  glow(ids: number[] | null) {
+    const key = ids?.length ? ids.join(',') : ''; if (key === this.glowKey) return; this.glowKey = key; this.drop(this.gl); this.gl = null;
+    if (ids?.length) this.gl = this.draw(ids, [[11, '#ffb52e', 0.28], [4, '#ffe9a8', 0.85]], 45);
+  }
+  private gl: THREE.Group | null = null; private glowKey = '';
+
   /** A softer light on the trail under the pointer, or none. */
   hover(i: number | null) {
     if (i === this.hvId) return; this.drop(this.hv); this.hv = null; this.hvId = i;
@@ -71,10 +80,10 @@ export class Trails {
 
   private drop(g: THREE.Group | null) { if (!g) return; this.scene.remove(g); g.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
 
-  private draw(i: number, bands: readonly (readonly [number, string, number])[], order: number): THREE.Group | null {
-    const t = this.list[i]; if (!t) return null;
+  private draw(which: number | number[], bands: readonly (readonly [number, string, number])[], order: number): THREE.Group | null {
+    const ts = (Array.isArray(which) ? which : [which]).map((i) => this.list[i]).filter(Boolean); if (!ts.length) return null;
     const P: number[] = [], at = (x: number, n: number) => P.push(x, this.height(x, -n) + 3, -n);
-    for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 20)); for (let j = 0; j < m; j++) for (const f of [j / m, (j + 1) / m]) at(s[k] + (s[k + 2] - s[k]) * f, s[k + 1] + (s[k + 3] - s[k + 1]) * f); }
+    for (const t of ts) for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 20)); for (let j = 0; j < m; j++) for (const f of [j / m, (j + 1) / m]) at(s[k] + (s[k + 2] - s[k]) * f, s[k + 1] + (s[k + 3] - s[k + 1]) * f); }
     if (!P.length) return null; const g = new THREE.Group(), geo = new LineSegmentsGeometry().setPositions(P);
     for (const [w, c, a] of bands) { const m = new LineSegments2(geo, new LineMaterial({ color: new THREE.Color(c), linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = order; m.frustumCulled = false; g.add(m); }
     this.scene.add(g); return g;
