@@ -721,11 +721,17 @@ if __name__ == '__main__':
     places = [dict(n=n, k=k, x=round(x), y=round(y)) for x, y, k, n, pop in L['place'] if k in ('city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet', 'quarter', 'island', 'islet', 'locality', 'square')]
     poi = [dict(n=n, k=f'{k}={v}', x=round(x), y=round(y), a=round(a), w=1 if wd else 0) for x, y, k, v, n, wd, a, oid in L['poi'] if X0 < x < X1 and N0 < y < N1]
     hd = [dict(n=n, x=round(g.representative_point().x), y=round(g.representative_point().y), a=round(g.area), r=[[round(a), round(b)] for a, b in max(polys(g), key=lambda p: p.area).simplify(12).exterior.coords]) for n, g in HOODS]
-    st = {}
+    # street names, repeated along a street: one point in every 450 m square it crosses, and the first of each 1350 m square marked
+    # as the one to show from farther out (the others show only close in), so a long road keeps its name in view as you zoom
+    st, far1 = {}, set()
     for g, c, m, w, br, ly, one, nl, name, link, _lit in ROADS:
         if name and c <= 5:
-            p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
-            if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
+            L0 = g.length; ds = [L0 / 2] if L0 < 300 else np.arange(150, L0 - 100, 225)
+            for dd in ds:
+                p = g.interpolate(float(dd)); k = (name, round(p.x / 450), round(p.y / 450))
+                if k in st: continue
+                kf = (name, round(p.x / 1350), round(p.y / 1350)); t = 1 if kf not in far1 else 2; far1.add(kf)
+                st[k] = (round(p.x), round(p.y), t)
     json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), city=CITY_ID), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
-    json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
+    json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1], v[2]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     log('done', dict(tot), {k: len(v) for k, v in man.items()})
