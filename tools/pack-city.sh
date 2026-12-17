@@ -10,6 +10,6 @@ if tar --version 2>/dev/null | grep -q GNU; then tar --sort=name --mtime=@0 --ow
 else tar --uid 0 --gid 0 --numeric-owner -cf "release/$F" -C "$(dirname "$TILES")" city; fi
 S=$( (command -v sha256sum >/dev/null && sha256sum "release/$F" || shasum -a 256 "release/$F") | cut -d' ' -f1)
 # keep the address the tiles are published at; a new city fills it in once it has a release
-U=$(sed -n 's/^CITY_URL=//p' "$CITY_DIR/tiles.env" 2>/dev/null)
+U=$(sed -n 's/^CITY_URL=//p' "$CITY_DIR/tiles.env" 2>/dev/null || true)
 printf 'CITY_FILE=%s\nCITY_SHA256=%s\nCITY_URL=%s\n' "$F" "$S" "$U" > "$CITY_DIR/tiles.env"
 ls -lh "release/$F"; echo "pinned in $CITY_DIR/tiles.env"; [ -n "$U" ] || echo "set CITY_URL in $CITY_DIR/tiles.env to where you publish the file, so others can run tools/get-city.sh"
