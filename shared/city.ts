@@ -113,6 +113,8 @@ export interface City {
   credit?: boolean;
   /** false takes away only "Part of Living World", for a city not on that globe; "Built on Living Boston" stays */
   world?: boolean;
+  /** false leaves the line under the title (who made it, Part of Living World) out of the map; About still says it */
+  byline?: boolean;
   /**
    * The Layers panel for this city. `hide`: layer ids left out of the panel and off (things the city has no data for).
    * `on` / `off`: layer ids shown or not from the start (a visitor's own choice, once made, is kept). `groups`: a group's

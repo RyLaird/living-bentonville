@@ -233,6 +233,7 @@
     "name": "Ryan"
   },
   "world": false,
+  "byline": false,
   "repo": "https://github.com/RyLaird/living-bentonville",
   "explore": [
     {
