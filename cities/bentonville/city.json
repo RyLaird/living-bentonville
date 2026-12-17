@@ -125,6 +125,13 @@
     "intro": "A living map of Bentonville, Arkansas. I built this interactive map to showcase our town, so pan around and let me know what you think! Trails, trail systems, trailheads and places come from OpenStreetMap, mapped by local riders and volunteers. The ground is the USGS LiDAR survey of Benton County. The sun and weather follow the real ones.",
     "legend": false,
     "moreTitle": "Ride with care",
+    "soon": [
+      "Design my ride: plan a day around the trails, from a quick lap to Bentonville's classic big rides.",
+      "Trail conditions: which systems are dry enough to ride after rain.",
+      "Bike events and group rides, from races to Bike Fest.",
+      "Weather alerts for storms and flash floods in Benton County.",
+      "Where to stay, close to the trails."
+    ],
     "about": "Trails, trail systems, trailheads and places come from OpenStreetMap, mapped by local riders and volunteers. The ground is the USGS LiDAR survey of Benton County. The sun and weather follow the real ones.",
     "gettingAround": "Drag to move, right-drag to turn and tilt, scroll to zoom. Hover or click a trail or a place; on a trail's card, Ride this trail. Press / to search, L for layers.",
     "searchPlaceholder": "A trail, trail system, place or street",

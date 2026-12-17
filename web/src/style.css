@@ -61,3 +61,4 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 
 /* the map's data credit, always visible */
 .attrib{position:absolute;right:10px;bottom:6px;z-index:5;margin:0;padding:2px 7px;border-radius:6px;background:#15191ebf;color:var(--dim);font-size:10.5px;pointer-events:auto}.attrib a,.attrib .lk{color:inherit;font:inherit;text-decoration:none}.attrib a:hover,.attrib .lk:hover{color:var(--ink);text-decoration:underline}
+.soon{margin:0 0 10px;padding-left:18px}.soon li{margin:2px 0}

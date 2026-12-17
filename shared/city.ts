@@ -90,6 +90,8 @@ export interface City {
     more?: string[];
     /** the heading over those paragraphs, when "More to find" does not fit */
     moreTitle?: string;
+    /** About's "Coming soon": one short line for each feature on the way */
+    soon?: string[];
     /** How a visitor can add or fix a trail, place or anything else; shown in About under Help improve the map. */
     contribute?: string;
     /** The always-visible map credit in the corner: [text, link] parts, as credits. Default: OpenStreetMap contributors. */
