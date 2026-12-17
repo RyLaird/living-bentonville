@@ -121,6 +121,8 @@ the map; OZ is for checking until its use is agreed.
       updating as you pan and zoom; intent cards are taller
 - [x] Find a trail: matching trails light up on the map while the card is open (once a filter is chosen; with
       no filter every trail would glow)
+  - [ ] Tune the Find a trail glow later (accepted as is for now): strength and colour, maybe dim the trails that
+        don't match instead
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
       trailhead). Still to do from the plan: bike rental shops and rental stations on the map and listed, with what they rent
