@@ -71,6 +71,10 @@ export interface City {
     welcome?: string;
     /** About's opening, after the description, when the engine's (about vehicles, sun, tide and weather) does not fit */
     about?: string;
+    /** About's whole first paragraph, in place of the description and about together */
+    intro?: string;
+    /** false leaves out About's "How it knows" heading and legend; the source note then sits under Sources */
+    legend?: boolean;
     /** About's "Getting around", when the engine's does not fit */
     gettingAround?: string;
     /** where building shapes come from, inside the core model and outside it */
@@ -84,6 +88,8 @@ export interface City {
     bikeshare?: string; layers?: Record<string, string>;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
+    /** the heading over those paragraphs, when "More to find" does not fit */
+    moreTitle?: string;
     /** How a visitor can add or fix a trail, place or anything else; shown in About under Help improve the map. */
     contribute?: string;
     /** The always-visible map credit in the corner: [text, link] parts, as credits. Default: OpenStreetMap contributors. */
