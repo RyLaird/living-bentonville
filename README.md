@@ -60,4 +60,4 @@ Ride Bentonville is a fork of [Living Boston](https://github.com/RealMithrandir/
 behind [Living World](https://world.pja.fyi). The engine's own docs ([ARCHITECTURE.md](ARCHITECTURE.md), [docs/](docs/)) still
 describe Boston, and apply here too.
 
-Code is [MIT](LICENSE). Data keeps its own licenses.
+Code is [MIT](LICENSE). Data keeps its own licenses. The Ride Bentonville name, logo and ridebentonville.com are not covered by the code license: a fork is welcome, under its own name.
