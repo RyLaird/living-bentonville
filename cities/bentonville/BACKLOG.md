@@ -181,6 +181,11 @@ the map; OZ is for checking until its use is agreed.
 - [ ] On a trailhead's card: the trails that start there
 - [x] Opening view looks northwest over the square to Coler and Slaughter Pen
 - [x] "Welcome to Bentonville" words, first draft (welcome card, description, About, search): Ryan to edit in `city.json` → `text`
+- [x] OpenStreetMap credit always visible in the map's corner (its licence asks for it), with a Credits link to About
+- [ ] **Contributions** (Ryan sets up later): the easiest way for a visitor to suggest a trail, restaurant, brewery, fix or
+      photo: e.g. a short form per kind (name, where via Option-click, what is wrong or worth knowing), landing as a GitHub
+      issue or in a sheet Ryan reviews; anything for OpenStreetMap goes there too. Today: About > Help improve the map
+- [ ] Contact the developer in About (Ryan to choose: email, a form, or GitHub only)
 - [ ] Ryan's name and link under the title (`city.json` → `by`), and a sharing picture (`static/media/social.jpg`)
 
 ## Going public

@@ -84,6 +84,10 @@ export interface City {
     bikeshare?: string; layers?: Record<string, string>;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
+    /** How a visitor can add or fix a trail, place or anything else; shown in About under Help improve the map. */
+    contribute?: string;
+    /** The always-visible map credit in the corner: [text, link] parts, as credits. Default: OpenStreetMap contributors. */
+    corner?: (string | [string, string])[];
   };
   /** where the code is, for the About panel */
   repo?: string;

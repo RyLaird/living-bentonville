@@ -127,6 +127,8 @@
     "searchPlaceholder": "A trail, trail system, place or street",
     "searchHint": "Try a trail (Lor-Axe), a trail system (Coler), a coffee shop or a street.",
     "form": "Trails and places are from OpenStreetMap, buildings from open map data, the ground from USGS LiDAR. Colors, windows and trees are stylized.",
+    "contribute": "Know a trail, a trailhead, a coffee stop or a patio we are missing, or something that is wrong? Most of what is here comes from OpenStreetMap, the free map anyone can edit: fix it there and it shows here after the next update. Or report it with the link under Who made this.",
+    "corner": ["\u00a9 ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps, USGS"],
     "more": [
       "Bentonville's trails are built and cared for by local volunteers and organizations. Ride open trails only, and stay off them when they are wet."
     ],
