@@ -316,24 +316,28 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
         seg_out.append({'type': 'Feature', 'id': s['id'], 'geometry': s['geometry'],
                         'properties': {**sp, 'trail': tid, 'trail_name': props['name'], 'trail_system': system}})
 
-# ---------- our names for unnamed trails, by place: the unnamed trail nearest the point, within its reach ----------
+# ---------- our names for unnamed trails, by place: the unnamed trail with the most length within reach of the point ----------
 for at in NAME_AT:
-    px, py = (at['lon'] - LON0) * KX, (at['lat'] - LAT0) * KY
-    best, bd = None, at.get('within_m', 50)
+    px, py, r = (at['lon'] - LON0) * KX, (at['lat'] - LAT0) * KY, at.get('within_m', 50)
+    best, bd = None, 0.0
     for t in trails:
-        if t['properties']['named']:
+        if t['properties']['named'] or (at.get('kind') and t['properties']['kind'] != at['kind']):
             continue
         g = t['geometry']; ls = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']
-        d = min(math.hypot((x - LON0) * KX - px, (y - LAT0) * KY - py) for l in ls for x, y in l)
-        if d <= bd:
-            best, bd = t, d
+        inside = 0.0
+        for l in ls:
+            q = [((x - LON0) * KX, (y - LAT0) * KY) for x, y in l]
+            inside += sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(q, q[1:])
+                          if math.hypot(a[0] - px, a[1] - py) <= r and math.hypot(b[0] - px, b[1] - py) <= r)
+        if inside > bd:
+            best, bd = t, inside
     if not best:
         print(f"trail_names.json name_at: no unnamed trail within {at.get('within_m', 50)} m of {at['name']}"); continue
     p = best['properties']; p.update(name=at['name'], named=True, name_from='ours', **({'system': at['system'], 'system_from': 'ours'} if at.get('system') else {}))
     for sg in seg_out:
         if sg['properties']['trail'] == p['id']:
             sg['properties']['trail_name'] = p['name']; sg['properties']['trail_system'] = p['system']
-    print(f"named {p['id']} ({p['km']:.2f} km, {p['kind']}) {p['name']}, {bd:.0f} m from its point")
+    print(f"named {p['id']} ({p['km']:.2f} km, {p['kind']}) {p['name']}, {bd:.0f} m of it within {r} m of its point")
 
 # the map-bound files hold OpenStreetMap data (and our own lists) only
 assert not any(k.startswith('oz') for f in trails + seg_out for k in f['properties']), 'OZ data must not reach the map files'
