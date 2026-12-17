@@ -150,7 +150,7 @@ the map; OZ is for checking until its use is agreed.
       Bar: distance, climb, time left, elevation profile, pause / resume, reverse, end. (`web/src/live/ride.ts`)
 - [ ] Ride: trails with branches ride their longest line; let the rider choose at forks, or ride a loop in order
 - [ ] Ride: honour one-way direction once tagged (start the right way round)
-- [ ] Ride: chain trails into a route (a "ride" of several trails), the bridge to the ride planner
+- [ ] Ride: chain trails into a route (a "ride" of several trails), the bridge to Plan your ride
 - [ ] Ride: feel: camera height and lag, a bit of lean in turns, speed easing on climbs and descents
 - [ ] Ride: **parked (Dec 16)**: works, but not yet useful. Ideas that would make it worth it, in order of use:
   - [x] A small 3D rider instead of the dot: low-poly, clay jersey, leans into turns, wheels turn (first, simple version)
@@ -186,9 +186,31 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Offer the general engine improvements (overlay styles, clickable trails and places, per-city layers and feeds,
       the launcher) back to living-boston as a pull request, so future engine updates merge cleanly
 
-## Ride planner (its own page, later)
+## Plan your ride (modelled on the Fogline Bay Area planner)
 
-- [ ] Routing on OpenStreetMap trails with an MTB profile (BRouter or GraphHopper), using difficulty and one-way tags
+Ryan's goal: "Plan your ride" works like the Fogline planner (Ryan's own artifact), for Bentonville mountain biking,
+with the most iconic rides and our local touches. Lives inside the main map as a planner panel over the 3D view, opened
+from "I want to...", not a separate window. A page of its own stays possible later (for phones or sharing a link).
+
+- [ ] Routing in the browser like Fogline: the bake writes a compact graph of trails, Greenway, paths and quiet roads
+      (with LiDAR heights per point); a Web Worker finds routes. Bentonville is small, so no BRouter or GraphHopper
+      server is needed. Uses difficulty, one-way and surface tags; replaces the earlier BRouter/GraphHopper idea
+- [ ] Start, stops and finish: click the map or pick a trailhead, place or search result; drag a route to reshape it
+- [ ] Ride shape: loop, out and back, one way; plan by distance or by time, with a few route ideas side by side
+- [ ] Rider settings: hardest trail colour allowed (green, blue, black, double black), flow vs technical, climbing
+      (avoid, fine, seek), singletrack vs Greenway and roads, bike (trail, e-bike, gravel), rider speed
+- [ ] Route card: distance, time, climb (from LiDAR, counted like the trail climb), mix of trail colours and surfaces,
+      trail systems it goes through, a list of the trails in order
+- [ ] Elevation strip under the map, coloured by grade, trail colour or surface; hover shows the spot on the map
+- [ ] Named climbs and descents on the route (Fogline's categorised climbs, for MTB: the big climbs and the best descents)
+- [ ] Iconic rides ("Ride a classic"): a hand-picked list (Ryan) such as Slaughter Pen to Coler, the Back 40 loop,
+      the Razorback Greenway end to end, Mount Kessler, a Bella Vista and Bentonville day; each with a short local note
+- [ ] Local touches on every route: coffee before, a mid-ride beer or food stop, after-ride patio from our places list
+      (bike friendliness, rider hangout, open at ride time), water and repair stands on the way, rentals at the start
+- [ ] Ride weather for the chosen day and time (from the riding weather outlook), and trail status once that exists
+- [ ] Fly the route in 3D with the rider (from "Ride a trail"), and a turn list
+- [ ] GPX: download for a bike computer or phone, import a GPX to see it on the map; save rides on this device
+- [ ] Later: describe a ride in words ("2 hours of blue flow from downtown with a beer at the end")
 
 ## Upkeep
 
