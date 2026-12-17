@@ -235,7 +235,7 @@ export class App {
     sv.append(el('line', { x1: L, x2: W - R, y1: base, y2: base, class: 'ax' }), el('path', { d: `${line}L${X(D)},${base}L${X(0)},${base}Z`, class: 'ar' }), el('path', { d: line, class: 'ln' }));
     const tx = (x: number, y: number, s: string, anchor = 'start') => { const t = el('text', { x, y, 'text-anchor': anchor }); t.textContent = s; return t; };
     const km = (m: number) => (METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.34).toFixed(1)} mi`);
-    sv.append(tx(L, H - 4, '0'), tx(W - R, H - 4, km(D), 'end'), tx(L + 2, TOP + 2, `${height(Math.max(...P.y))} high`), tx(L + 2, base - 4, `${height(Math.min(...P.y))} low`));
+    sv.append(tx(L, H - 4, '0'), tx(W - R, H - 4, km(D), 'end'));
     // steepest 100 m, both ways
     let up = 0, dn = 0; for (let a = 0, b = 0; a < P.d.length; a++) { while (b < P.d.length - 1 && P.d[b] - P.d[a] < 100) b++; if (P.d[b] - P.d[a] >= 80) { const g = (P.y[b] - P.y[a]) / (P.d[b] - P.d[a]); up = Math.max(up, g); dn = Math.min(dn, g); } }
     const cross = el('line', { y1: TOP, y2: base, class: 'cx', visibility: 'hidden' }), pt = el('circle', { r: 4, class: 'pt', visibility: 'hidden' }); sv.append(cross, pt);
@@ -248,7 +248,7 @@ export class App {
     sv.addEventListener('pointermove', at);
     sv.addEventListener('click', (e) => { const k = kAt(e as PointerEvent); pin = k; T.mark([P.x[k], P.n[k]]); this.en.rig.flyTo({ x: P.x[k], z: -P.n[k], dist: Math.min(this.en.rig.goal.dist, 900) }); });
     sv.addEventListener('pointerleave', () => { for (const a of [cross, pt]) a.setAttribute('visibility', 'hidden'); read.textContent = idle; T.mark(pin == null ? null : [P.x[pin], P.n[pin]]); });
-    return h('div', { class: 'profbox' }, sv, read);
+    return h('div', { class: 'profbox' }, h('p', { class: 'prof-cap' }, h('span', {}, 'Height along the trail'), h('span', {}, `${height(Math.min(...P.y))} to ${height(Math.max(...P.y))}`)), sv, read);
   }
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
   private trail(id: number): (Node | null)[] {
