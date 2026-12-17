@@ -187,6 +187,10 @@ for f in raw:
     if t.get('cuisine'): lines.append(t['cuisine'].replace('_', ' ').replace(';', ', ').capitalize())
     lines.append('Map data © OpenStreetMap contributors.')
     e = {'n': nm or what, 'named': bool(nm), 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'text': '\n\n'.join(lines), 'osm': t.get('osm', '')}
+    if k == 'bike-shops' and (t.get('amenity') == 'bicycle_rental' or t.get('service:bicycle:rental') == 'yes'):
+        e['rent'] = True
+        if t.get('amenity') != 'bicycle_rental':
+            e['k'] = 'Bike shop, rentals'
     web = t.get('website') or t.get('contact:website')
     if web and web.startswith('http'): e['web'] = web
     places.append(e)

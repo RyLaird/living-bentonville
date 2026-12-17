@@ -11,7 +11,7 @@ import { LAYERS } from './layers.ts';
  * city's own /icons/<name>.svg in the round top) or a small sign for kinds marked shape "sign". The marker is drawn once
  * per kind on a canvas and shown as screen-sized sprites, tip on the ground, dimmed a little after dark.
  */
-export interface MapPlace { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; text?: string; web?: string; osm?: string }
+export interface MapPlace { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; text?: string; web?: string; osm?: string; /** a bike shop or station known to rent bikes */ rent?: boolean }
 export interface PlaceStyle {
   groups?: Record<string, { pin?: string }>; edge?: string; icon?: string; night?: number;
   sign?: { board?: string; edge?: string; icon?: string };

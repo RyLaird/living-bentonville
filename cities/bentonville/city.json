@@ -201,7 +201,7 @@
   "explore": [
     {
       "id": "weather",
-      "label": "Riding weather outlook"
+      "label": "Check upcoming ride weather"
     },
     {
       "id": "trails",
@@ -214,6 +214,10 @@
     {
       "id": "see",
       "label": "See Bentonville"
+    },
+    {
+      "id": "rent",
+      "label": "Rent a bike"
     },
     {
       "id": "ride",

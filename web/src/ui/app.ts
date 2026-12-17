@@ -121,6 +121,7 @@ export class App {
   }
   private go(id: string) {
     const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
+    if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
     if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
     this.select({ t: 'intent', id });
   }
@@ -130,6 +131,7 @@ export class App {
     if (id === 'weather') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.outlook()];
     if (id === 'trails') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.finderCard()];
     if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
+    if (id === 'rent') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.rentCard()];
     if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { onclick: () => this.en.rig.flyTo(p) }, n)))];
     return [h('h2', {}, title)];
   }
@@ -170,6 +172,24 @@ export class App {
       h('p', { class: 'quiet' }, `${hits.length} trail${hits.length === 1 ? '' : 's'}${hits.length > 20 ? ', longest first' : ''}`),
       h('div', { class: 'xlist' }, ...hits.slice(0, 20).map(({ t, i }) => h('button', { onclick: () => this.select({ t: 'trail', id: i }, true) }, h('span', {}, t.n), h('em', {}, [t.sys, len(t.km)].filter(Boolean).join(' · ')))))];
   }
+  /** Places that rent bikes, then other bike shops (which may rent: call ahead), each with its nearest trailhead. */
+  private rentCard(): (Node | null)[] {
+    const P = this.hooks.places?.list ?? [], heads = P.filter((p) => p.layer === 'trailheads'), shops = P.filter((p) => p.layer === 'bike-shops' && (p.named || p.rent));
+    if (!shops.length) return [h('p', { class: 'quiet' }, 'No bike shops on this map yet.')];
+    const dist = (m: number) => (METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609).toFixed(1)} mi`);
+    const nearest = (p: { x: number; north: number }) => heads.reduce<{ n: string; d: number } | null>((b, t) => { const d = Math.hypot(t.x - p.x, t.north - p.north); return !b || d < b.d ? { n: t.named ? t.n : 'a trailhead', d } : b; }, null);
+    const row = (p: (typeof P)[number]) => { const t = nearest(p); return h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
+    const byHead = (a: (typeof P)[number], b: (typeof P)[number]) => (nearest(a)?.d ?? 1e9) - (nearest(b)?.d ?? 1e9);
+    const rent = shops.filter((p) => p.rent).sort(byHead), other = shops.filter((p) => !p.rent).sort(byHead);
+    return [
+      h('h3', {}, rent.length ? `Known to rent bikes (${rent.length})` : 'Known to rent bikes'),
+      rent.length ? h('div', { class: 'xlist' }, ...rent.map(row)) : h('p', { class: 'quiet' }, 'None marked yet on the map.'),
+      other.length ? h('h3', {}, `Other bike shops (${other.length})`) : null,
+      other.length ? h('p', { class: 'quiet' }, 'Many shops rent bikes without saying so on the map: call ahead.') : null,
+      other.length ? h('div', { class: 'xlist' }, ...other.map(row)) : null,
+      h('p', { class: 'quiet' }, 'From OpenStreetMap. Distances are straight-line to the nearest trailhead. Know a shop that rents? Mark it in OpenStreetMap ("rents bicycles") and it shows here after the next bake.')];
+  }
+
   /** Coffee, breweries and food nearest the square (or the view), switched on and listed. */
   private eatCard(): (Node | null)[] {
     const P = this.hooks.places?.list ?? [], sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1], cx = sq?.x ?? this.en.rig.pose.x, cz = sq?.z ?? this.en.rig.pose.z;

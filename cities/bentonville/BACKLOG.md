@@ -64,7 +64,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] **"I want to..." launcher**, always visible on the left (`city.json` → `explore`): Riding weather outlook, Find a trail,
       Eat and drink, See Bentonville; Design my ride and Where to stay shown as later. Each choice switches on what it needs
       (leaving the rest) and opens its card in the side panel. "All layers" stays one step away.
-- [x] Riding weather outlook: 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
+- [x] Riding weather outlook (launcher label: "Check upcoming ride weather"): 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
       Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
 - [x] Find a trail: difficulty, length and system filters; the list flies to a trail
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
@@ -76,7 +76,8 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
 - [ ] Find a trail: matching trails light up on the map while the card is open
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
-- [ ] **Rent a bike** (a launcher entry): bike rental shops and rental stations on the map and listed, with what they rent
+- [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
+      trailhead). Still to do from the plan: bike rental shops and rental stations on the map and listed, with what they rent
       (mountain bikes, e-bikes, kids' bikes) and hours where known, nearest to trailheads or to the visitor's stay.
       OpenStreetMap has shops tagged as renting (`service:bicycle:rental`) and rental stations (`amenity=bicycle_rental`);
       check coverage against the shops Ryan knows, and add missing ones in OpenStreetMap
