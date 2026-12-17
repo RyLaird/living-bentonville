@@ -111,6 +111,8 @@ export interface City {
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
   /** false takes away the engine's own credit: "Part of Living World" under the title and in About, and "Built on Living Boston" in About */
   credit?: boolean;
+  /** false takes away only "Part of Living World", for a city not on that globe; "Built on Living Boston" stays */
+  world?: boolean;
   /**
    * The Layers panel for this city. `hide`: layer ids left out of the panel and off (things the city has no data for).
    * `on` / `off`: layer ids shown or not from the start (a visitor's own choice, once made, is kept). `groups`: a group's
