@@ -1,0 +1,38 @@
+{
+  "_about": [
+    "Our own places list: fixes OpenStreetMap places and adds missing ones. Merged into the map at bake time (trail_layers.py).",
+    "Each entry either matches an OSM place (\"match\": its OSM id like \"node/1127577360\", or its exact name) or is a new place (\"lat\" and \"lon\" and \"kind\").",
+    "kind: trailheads, bike-shops, bike-fix, water, coffee, drinks, food, stay.",
+    "Fixes: name, what (the small line on the card, e.g. Bar, Brewery), addr, hours, web, note (our own words), retire (true hides it).",
+    "Ratings (all optional, from local knowledge): bike 1 to 5 (how bike friendly), during (good stop mid-ride), after (good after a ride), patio, rack (bike rack).",
+    "check: a reminder for us; the bake prints it until it is removed."
+  ],
+  "places": [
+    {
+      "name": "Bentonville Taproom",
+      "kind": "drinks",
+      "what": "Bar",
+      "lat": 36.3718,
+      "lon": -94.209,
+      "check": "approximate spot from the address: confirm the pin",
+      "addr": "109 S Main St",
+      "web": "https://downtownbentonville.org/explore/bentonville-taproom",
+      "note": "Local craft beer, cider and wine just off the square."
+    },
+    {
+      "name": "Stoic Brews Alternative",
+      "kind": "drinks",
+      "what": "Brewery",
+      "lat": 36.3662,
+      "lon": -94.21,
+      "check": "approximate spot from the address: confirm the pin",
+      "addr": "410 SW A St, Suite 8",
+      "web": "https://downtownbentonville.org/explore/stoic-brews-alternative",
+      "note": "Arkansas's first gluten-free brewery."
+    },
+    {
+      "match": "Trailhead Tap",
+      "what": "Bar"
+    }
+  ]
+}

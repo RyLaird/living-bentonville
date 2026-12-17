@@ -180,13 +180,9 @@ for f in raw:
     if nm and any(math.hypot(x - q['x'], n - q['north']) < 60 for q in kept.get((k, nm), [])):
         continue
     what = WHAT.get(t.get('amenity') or t.get('craft') or t.get('tourism') or '', SPEC[k][4])
-    lines = []
     addr = ' '.join(v for v in (t.get('addr:housenumber'), t.get('addr:street')) if v)
-    if addr: lines.append(addr)
-    if t.get('opening_hours'): lines.append('Hours: ' + t['opening_hours'])
-    if t.get('cuisine'): lines.append(t['cuisine'].replace('_', ' ').replace(';', ', ').capitalize())
-    lines.append('Map data © OpenStreetMap contributors.')
-    e = {'n': nm or what, 'named': bool(nm), 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'text': '\n\n'.join(lines), 'osm': t.get('osm', '')}
+    e = {'n': nm or what, 'named': bool(nm), 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'osm': t.get('osm', ''),
+         '_addr': addr, '_hours': t.get('opening_hours', ''), '_cuisine': (t.get('cuisine') or '').replace('_', ' ').replace(';', ', ').capitalize(), '_src': 'osm'}
     if k == 'bike-shops' and (t.get('amenity') == 'bicycle_rental' or t.get('service:bicycle:rental') == 'yes'):
         e['rent'] = True
         if t.get('amenity') != 'bicycle_rental':
@@ -195,6 +191,50 @@ for f in raw:
     if web and web.startswith('http'): e['web'] = web
     places.append(e)
     kept.setdefault((k, nm), []).append(e)
+# our own places list (places_local.json): fixes, additions and Ryan's ratings, applied over OpenStreetMap
+LOCAL = os.path.join(ROOT, 'cities', 'bentonville', 'places_local.json')
+RATE = ('bike', 'during', 'after', 'patio', 'rack')
+for L in (json.load(open(LOCAL, encoding='utf8')).get('places', []) if os.path.exists(LOCAL) else []):
+    label = L.get('name') or L.get('match')
+    if L.get('check'):
+        print(f'  places_local: {label}: {L["check"]}')
+    if 'match' in L:
+        m = str(L['match']); hits = [e for e in places if e['osm'] == m or e['n'].lower() == m.lower()]
+        if not hits:
+            print(f'  places_local: "{m}" matches no place on the map (renamed or gone in OSM?)'); continue
+    else:
+        if L.get('kind') not in SPEC or 'lat' not in L or 'lon' not in L:
+            print(f'  places_local: "{label}" needs kind ({", ".join(SPEC)}), lat and lon to be added'); continue
+        if not inside(L['lon'], L['lat']):
+            print(f'  places_local: "{label}" is outside the map'); continue
+        x, n = fwd(L['lon'], L['lat'])
+        hits = [{'n': L.get('name', ''), 'named': True, 'k': SPEC[L['kind']][4], 'layer': L['kind'], 'x': round(x, 1), 'north': round(n, 1), 'osm': '',
+                 '_addr': '', '_hours': '', '_cuisine': '', '_src': 'ours'}]
+        places.extend(hits)
+    for e in hits:
+        if L.get('retire'):
+            places.remove(e); continue
+        if L.get('name'): e['n'], e['named'] = L['name'], True
+        if L.get('what'): e['k'] = L['what']
+        if L.get('web'): e['web'] = L['web']
+        e['_addr'] = L.get('addr', e['_addr']); e['_hours'] = L.get('hours', e['_hours']); e['_note'] = L.get('note', '')
+        r = {k: L[k] for k in RATE if L.get(k) not in (None, '')}
+        if r: e['rate'] = r
+        if e['_src'] == 'osm': e['_src'] = 'osm+ours'
+def card_text(e):
+    lines = [v for v in (e.get('_note'), e['_addr'], e['_hours'] and 'Hours: ' + e['_hours'], e['_cuisine']) if v]
+    r = e.get('rate', {})
+    if r.get('bike'): lines.append(f'Bike friendly: {int(r["bike"])} of 5')
+    good = [w for k, w in (('during', 'mid-ride stop'), ('after', 'after a ride')) if r.get(k)]
+    have = [w for k, w in (('patio', 'patio'), ('rack', 'bike rack')) if r.get(k)]
+    if good: lines.append('Good for: ' + ', '.join(good))
+    if have: lines.append('Has: ' + ', '.join(have))
+    lines.append({'osm': 'Map data © OpenStreetMap contributors.', 'ours': 'Added by Ride Bentonville.',
+                  'osm+ours': 'Map data © OpenStreetMap contributors, updated by Ride Bentonville.'}[e['_src']])
+    return '\n\n'.join(lines)
+for e in places:
+    e['text'] = card_text(e)
+    for k in [k for k in e if k.startswith('_')]: del e[k]
 # the engine draws these as pins (web/src/live/places.ts), styled from trail_style.json -> places; the overlay layers
 # only carry the switch in the Layers panel, with the pin's colour and shape for its legend
 PS = STYLE.get('places', {})
