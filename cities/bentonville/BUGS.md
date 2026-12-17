@@ -20,6 +20,7 @@ and say how.
       edges of areas took the smooth (bilinear) height between grid points, and road strips stayed level across a
       slope; on LiDAR hills that is metres apart. Fix in the bake (`tools/bake/bake.py`): ground(), the exact height
       of the ground mesh; near tiles cut on triangles; road edges each take the ground's height. Needs a full bake.
+      After the bake Ryan reports a great improvement; parked here, reopen if more shows up.
 - [ ] Climb figures: now measured from the 2 m LiDAR at bake. Compare a few trails with Strava and note the gap here.
 
 ## Fixed
