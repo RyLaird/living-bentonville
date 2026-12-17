@@ -92,6 +92,7 @@ the map; OZ is for checking until its use is agreed.
     - [x] Drinks pin redrawn as a pint glass (the old mug read as coffee at pin size, so bars looked missing)
     - [x] Places list (places_local.json, first version): adds, fixes, retire, ratings on the card; bake prints
           checks. Ratings as filters and a during/after-ride list still to do
+    - [x] Option-click on the map shows and copies the spot's lat and lon (for adding places)
     - [ ] Rating rounds: Claude sends Ryan a short list (e.g. drinks near the Greenway, unrated first); Ryan writes back
           what he knows in plain words; Claude turns it into places_local.json entries. Ryan can also edit the file directly
     - [ ] More things to know about a place (brainstorm Dec 16; decide later which become places_local.json fields).
