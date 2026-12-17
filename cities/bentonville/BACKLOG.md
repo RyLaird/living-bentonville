@@ -131,7 +131,11 @@ the map; OZ is for checking until its use is agreed.
       (mountain bikes, e-bikes, kids' bikes) and hours where known, nearest to trailheads or to the visitor's stay.
       OpenStreetMap has shops tagged as renting (`service:bicycle:rental`) and rental stations (`amenity=bicycle_rental`);
       check coverage against the shops Ryan knows, and add missing ones in OpenStreetMap
-- [ ] Launcher on phones and small screens (collapse to one button)
+- [x] Launcher on phones and small screens (collapse to one button)
+- [x] Phone layout, first pass: cards as a sheet at the foot of the screen that folds down to its title (swipe or tap the
+      handle), tool drawers solid and full width, larger buttons, room for the notch and home bar, ride bar spans the foot,
+      a phone on its side keeps the card at the right; taps reach further for trails and pins, pinch zooms toward the fingers
+  - [ ] Check on a real phone (Ryan): taps on trails and pins, the sheet's handle, the ride bar, landscape
 - [ ] Open-Meteo's free tier is non-commercial: a paid plan if the site ever sells or shows ads
 
 ## Names on the map
