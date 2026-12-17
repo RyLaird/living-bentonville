@@ -89,6 +89,9 @@ the map; OZ is for checking until its use is agreed.
       list: Social Project Brewing (600 SW 41st St) and Lost Forty (8th Street Market). Duplicates to look at:
       Moonbroch x3, Brick Street Brews x2 (more than one location, or a point and a building). E & J Gallo Winery is
       probably not a place to drink (check). 3 drinks places have no name
+    - [x] Drinks pin redrawn as a pint glass (the old mug read as coffee at pin size, so bars looked missing)
+    - [ ] Places list (next): our own file of additions, renames, retirements by OSM id, plus Ryan's ratings per place:
+          bikeability, during ride, after ride, patio, bike rack. Merged in the bake, shown on cards, usable as filters
     - Needs: our own places list (add, rename, retire by OSM id) merged in the bake, so stale or missing places can be
       fixed without waiting on OSM
 - [x] Focus: an intent brings its places forward (pins 1.4 times larger, names kept) and fades other places to 30%; trails
