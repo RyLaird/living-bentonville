@@ -77,6 +77,8 @@ the map; OZ is for checking until its use is agreed.
 - [x] Focus: an intent brings its places forward (pins 1.4 times larger, names kept) and fades other places to 30%; trails
       stay as they are. Rent a bike: bike shops forward, trailheads kept, camera fits the shops. Eat and drink: coffee,
       breweries and food forward. Closing the card or choosing something else puts everything back.
+- [x] Lists follow the map: Rent a bike, Eat and drink and Find a trail list only what is in view, nearest the middle first,
+      updating as you pan and zoom; intent cards are taller
 - [ ] Find a trail: matching trails light up on the map while the card is open
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest

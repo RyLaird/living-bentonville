@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
@@ -88,7 +89,7 @@ export class App {
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
     const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
-    this.panel.classList.toggle('wide', s.t === 'intent' && s.id === 'weather'); const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
+    this.panel.classList.toggle('wide', s.t === 'intent' && s.id === 'weather'); this.panel.classList.toggle('intent', s.t === 'intent'); const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
   private xbtn() { return h('button', { class: 'x', 'aria-label': 'Close', onclick: () => this.select(null) }, svg(I.x, 14)); }
@@ -117,6 +118,12 @@ export class App {
   /** kinds of place kept as they are (not faded) while an intent has the focus: what its card refers to */
   private static CONTEXT: Record<string, string[]> = { rent: ['trailheads'] };
   private setFocus(id: string | null) { this.focusOf = id; this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
+  /** A test for "on screen now" (in front of the camera, inside the frame, not past the horizon) and the view's middle. */
+  private view() {
+    const cam = this.en.rig.cam, P = this.en.rig.pose, v = new THREE.Vector3(), far = P.dist * 2.1; cam.updateMatrixWorld();
+    const sees = (x: number, z: number) => { v.set(x, this.en.city.height(x, z), z); if (v.distanceTo(cam.position) > far) return false; v.project(cam); return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1; };
+    return { sees, cx: P.x, cz: P.z };
+  }
   /** Fly to fit these places in view. */
   private fit(ps: { x: number; north: number }[]) {
     if (!ps.length) return; const xs = ps.map((p) => p.x), ns = ps.map((p) => p.north), x0 = Math.min(...xs), x1 = Math.max(...xs), n0 = Math.min(...ns), n1 = Math.max(...ns);
@@ -177,10 +184,12 @@ export class App {
     const chips = <K extends string>(opts: [K, string, unknown][], cur: string, set: (v: K) => void) => h('div', { class: 'chips' }, ...opts.map(([v, n]) => h('button', { class: v === cur ? 'on' : '', onclick: () => { set(v); this.refreshPanel(true); } }, n)));
     const systems = [...new Set(T.list.filter((t) => t.sys).map((t) => t.sys!))].sort();
     const d = DIFF.find((x) => x[0] === F.diff)![2], l = LEN.find((x) => x[0] === F.len)![2];
-    const hits = T.list.map((t, i) => ({ t, i })).filter(({ t }) => !/^Unnamed /.test(t.n) && (F.diff === 'paved' || t.kind === 'mtb' || t.kind === 'natural surface') && d(t) && l(t.km) && (!F.sys || t.sys === F.sys)).sort((a, b) => b.t.km - a.t.km);
+    const V = this.view(), onScreen = (i: number) => { const c = T.center(i); if (c && V.sees(c[0], c[1])) return true; const s = T.list[i].lines[0]; return !!s && (V.sees(s[0], -s[1]) || V.sees(s[s.length - 2], -s[s.length - 1])); };
+    const match = T.list.map((t, i) => ({ t, i })).filter(({ t }) => !/^Unnamed /.test(t.n) && (F.diff === 'paved' || t.kind === 'mtb' || t.kind === 'natural surface') && d(t) && l(t.km) && (!F.sys || t.sys === F.sys));
+    const hits = match.filter(({ i }) => onScreen(i)).sort((a, b) => b.t.km - a.t.km);
     const sel = h('select', { 'aria-label': 'Trail system', onchange: (e: Event) => { F.sys = (e.target as HTMLSelectElement).value; this.refreshPanel(true); } }, h('option', { value: '' }, 'Any trail system'), ...systems.map((s) => h('option', { value: s, selected: s === F.sys }, s)));
     return [chips(DIFF, F.diff, (v) => (F.diff = v)), chips(LEN, F.len, (v) => (F.len = v)), sel,
-      h('p', { class: 'quiet' }, `${hits.length} trail${hits.length === 1 ? '' : 's'}${hits.length > 20 ? ', longest first' : ''}`),
+      h('p', { class: 'quiet' }, hits.length ? `${hits.length} matching trail${hits.length === 1 ? '' : 's'} in view${match.length > hits.length ? ` (${match.length} in all: zoom out or pan for the rest)` : ''}${hits.length > 20 ? ', longest first' : ''}.` : match.length ? `None in view; ${match.length} elsewhere: zoom out or pan.` : 'No trails match.'),
       h('div', { class: 'xlist' }, ...hits.slice(0, 20).map(({ t, i }) => h('button', { onclick: () => this.select({ t: 'trail', id: i }, true) }, h('span', {}, t.n), h('em', {}, [t.sys, len(t.km)].filter(Boolean).join(' · ')))))];
   }
   /** Places that rent bikes, then other bike shops (which may rent: call ahead), each with its nearest trailhead. */
@@ -190,11 +199,12 @@ export class App {
     const dist = (m: number) => (METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609).toFixed(1)} mi`);
     const nearest = (p: { x: number; north: number }) => heads.reduce<{ n: string; d: number } | null>((b, t) => { const d = Math.hypot(t.x - p.x, t.north - p.north); return !b || d < b.d ? { n: t.named ? t.n : 'a trailhead', d } : b; }, null);
     const row = (p: (typeof P)[number]) => { const t = nearest(p); return h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
-    const byHead = (a: (typeof P)[number], b: (typeof P)[number]) => (nearest(a)?.d ?? 1e9) - (nearest(b)?.d ?? 1e9);
-    const rent = shops.filter((p) => p.rent).sort(byHead), other = shops.filter((p) => !p.rent).sort(byHead);
+    const V = this.view(), seen = shops.filter((p) => V.sees(p.x, -p.north)), mid = (p: (typeof P)[number]) => Math.hypot(p.x - V.cx, -p.north - V.cz);
+    const rent = seen.filter((p) => p.rent).sort((a, b) => mid(a) - mid(b)), other = seen.filter((p) => !p.rent).sort((a, b) => mid(a) - mid(b)), out = shops.length - seen.length;
     return [
-      h('h3', {}, rent.length ? `Known to rent bikes (${rent.length})` : 'Known to rent bikes'),
-      rent.length ? h('div', { class: 'xlist' }, ...rent.map(row)) : h('p', { class: 'quiet' }, 'None marked yet on the map.'),
+      h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${out ? `, ${out} more outside it: zoom out or pan to see them` : ''}. Nearest the middle of the map first.` : 'None in view: zoom out or pan to find bike shops.'),
+      h('h3', {}, `Known to rent bikes (${rent.length})`),
+      rent.length ? h('div', { class: 'xlist' }, ...rent.map(row)) : h('p', { class: 'quiet' }, seen.length ? 'None in view marked as renting.' : ''),
       other.length ? h('h3', {}, `Other bike shops (${other.length})`) : null,
       other.length ? h('p', { class: 'quiet' }, 'Many shops rent bikes without saying so on the map: call ahead.') : null,
       other.length ? h('div', { class: 'xlist' }, ...other.map(row)) : null,
@@ -203,10 +213,11 @@ export class App {
 
   /** Coffee, breweries and food nearest the square (or the view), switched on and listed. */
   private eatCard(): (Node | null)[] {
-    const P = this.hooks.places?.list ?? [], sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1], cx = sq?.x ?? this.en.rig.pose.x, cz = sq?.z ?? this.en.rig.pose.z;
-    const near = P.filter((p) => p.named && ['coffee', 'drinks', 'food'].includes(p.layer ?? '')).map((p) => ({ p, d: Math.hypot(p.x - cx, -p.north - cz) })).sort((a, b) => a.d - b.d).slice(0, 15);
-    if (!near.length) return [h('p', { class: 'quiet' }, 'No coffee, breweries or food on this map yet.')];
-    return [h('p', { class: 'quiet' }, 'Coffee, breweries and food are on the map. Nearest the square first:'),
+    const P = this.hooks.places?.list ?? [], V = this.view(), all = P.filter((p) => p.named && ['coffee', 'drinks', 'food'].includes(p.layer ?? ''));
+    if (!all.length) return [h('p', { class: 'quiet' }, 'No coffee, breweries or food on this map yet.')];
+    const seen = all.filter((p) => V.sees(p.x, -p.north)), near = seen.map((p) => ({ p, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).sort((a, b) => a.d - b.d).slice(0, 30);
+    if (!near.length) return [h('p', { class: 'quiet' }, 'None in view: zoom out or pan to find coffee, breweries and food.')];
+    return [h('p', { class: 'quiet' }, `${seen.length} in view${seen.length > near.length ? `, the ${near.length} nearest the middle of the map shown` : ', nearest the middle of the map first'}. Distances from the middle.`),
       h('div', { class: 'xlist' }, ...near.map(({ p, d }) => h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, `${p.k} · ${METRIC ? `${(d / 1000).toFixed(1)} km` : `${(d / 1609).toFixed(1)} mi`}`))))];
   }
 
