@@ -1,10 +1,22 @@
 {
-  "_about": "Names that mean the same trail. trails_merge.py joins pieces under the name on the right. Our own list: edit freely. The original OpenStreetMap names stay on each piece (osm_names).",
+  "_about": "Names that mean the same trail. trails_merge.py joins pieces under the name on the right. Our own list: edit freely. The original OpenStreetMap names stay on each piece (osm_names). name_at: our own name for an unnamed trail, the one nearest lat/lon within within_m metres.",
   "aliases": {
     "Razorback Greenway-BR:US:51": "Razorback Greenway",
     "Razorback Regional Greenway": "Razorback Greenway"
   },
   "patterns": [
-    ["^Tunnel Vision( \\d+)?$", "Tunnel Vision"]
+    [
+      "^Tunnel Vision( \\d+)?$",
+      "Tunnel Vision"
+    ]
+  ],
+  "name_at": [
+    {
+      "name": "The Ledger ramp",
+      "lat": 36.3698782,
+      "lon": -94.2091476,
+      "within_m": 45,
+      "note": "The ramp that climbs the outside of The Ledger, a bikeable office building, 240 S Main St. Unnamed paved path in OpenStreetMap."
+    }
   ]
 }

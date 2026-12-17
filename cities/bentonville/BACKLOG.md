@@ -32,6 +32,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] Real tree canopy from LiDAR height above ground (as Boston does), so Slaughter Pen and Coler stand in real woods
       (Dec 17: `bake/canopy.py` makes `hag2.npy`; the bake plants a tree at each canopy top; check it after the bake)
 - [ ] Newer Arkansas LiDAR (2023 onward) when it reaches the Planetary Computer or via the USGS National Map
+- [ ] **The Ledger ramp climbs a building**, which the 2015 LiDAR predates (the building opened in 2022), so its profile reads flat. Lift it in trail_climb.py and on the map: rise from street to roof along the ramp, from the building height (stories, or OSM height / Overture). Named by `trail_names.json` → `name_at`; a viewpoint in Places. Also worth tagging the name in OpenStreetMap.
 
 ## Trail status (high priority)
 

@@ -45,6 +45,7 @@ def config(name):
 NAMES = config('trail_names.json')
 ALIAS = NAMES.get('aliases', {})
 PATTERNS = [(re.compile(a), b) for a, b in NAMES.get('patterns', [])]
+NAME_AT = NAMES.get('name_at', [])   # our own names for unnamed trails, by a point on them
 SYSTEMS = config('systems.json').get('systems', [])
 SYSTEM_OF_NAME = {n: sy['name'] for sy in SYSTEMS for n in sy.get('trails', [])}
 
@@ -314,6 +315,25 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
         sp = {k: v for k, v in s['properties'].items() if not k.startswith('_')}
         seg_out.append({'type': 'Feature', 'id': s['id'], 'geometry': s['geometry'],
                         'properties': {**sp, 'trail': tid, 'trail_name': props['name'], 'trail_system': system}})
+
+# ---------- our names for unnamed trails, by place: the unnamed trail nearest the point, within its reach ----------
+for at in NAME_AT:
+    px, py = (at['lon'] - LON0) * KX, (at['lat'] - LAT0) * KY
+    best, bd = None, at.get('within_m', 50)
+    for t in trails:
+        if t['properties']['named']:
+            continue
+        g = t['geometry']; ls = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']
+        d = min(math.hypot((x - LON0) * KX - px, (y - LAT0) * KY - py) for l in ls for x, y in l)
+        if d <= bd:
+            best, bd = t, d
+    if not best:
+        print(f"trail_names.json name_at: no unnamed trail within {at.get('within_m', 50)} m of {at['name']}"); continue
+    p = best['properties']; p.update(name=at['name'], named=True, name_from='ours', **({'system': at['system'], 'system_from': 'ours'} if at.get('system') else {}))
+    for sg in seg_out:
+        if sg['properties']['trail'] == p['id']:
+            sg['properties']['trail_name'] = p['name']; sg['properties']['trail_system'] = p['system']
+    print(f"named {p['id']} ({p['km']:.2f} km, {p['kind']}) {p['name']}, {bd:.0f} m from its point")
 
 # the map-bound files hold OpenStreetMap data (and our own lists) only
 assert not any(k.startswith('oz') for f in trails + seg_out for k in f['properties']), 'OZ data must not reach the map files'
