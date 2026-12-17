@@ -18,7 +18,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform vec3 uPal[41]; uniform vec3 uDbg; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -84,12 +84,16 @@ void main(){
   c+=emit;
   if(uXray>.01){ float g=max(0.,1.-abs(fract(vW.x/200.)-.5)*200./max(px*1.2,.6))*0.; c=mix(c,c*.32+vec3(.012,.018,.026),uXray); }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
+  if(uDbg.x>=0.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uDbg,.65);
 }`;
 
+/** Test switch ?tint=1: each part of the ground in its own colour, to see which one draws a glitch. */
+const DBG = new URLSearchParams(location.search).has('tint');
+const DBG_COL = { base: '#ff2020', overlay: '#2060ff', structure: '#ff20ff', far: '#ffd000', faroverlay: '#ff8000' } as const;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uPal: { value: col }, uDbg: { value: DBG ? new THREE.Color(DBG_COL[mode]) : new THREE.Vector3(-1, -1, -1) }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
