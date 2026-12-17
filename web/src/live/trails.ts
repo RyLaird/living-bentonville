@@ -75,7 +75,14 @@ export class Trails {
 
   /** A dot on the map at a point of the selected trail (the profile's hover), or none. */
   mark(p: [number, number] | null) {
-    if (!this.dot) { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); this.dot = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe9c98c, size: 11, sizeAttenuation: false, depthTest: false, transparent: true })); this.dot.renderOrder = 48; this.dot.frustumCulled = false; this.scene.add(this.dot); }
+    if (!this.dot) {
+      // a round marker: gold disc, white ring, dark outline, drawn once into a small texture
+      const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!;
+      x.beginPath(); x.arc(32, 32, 29, 0, Math.PI * 2); x.fillStyle = '#1f1a14'; x.fill(); x.beginPath(); x.arc(32, 32, 25, 0, Math.PI * 2); x.fillStyle = '#fffdf6'; x.fill(); x.beginPath(); x.arc(32, 32, 18, 0, Math.PI * 2); x.fillStyle = '#e9b84c'; x.fill(); x.beginPath(); x.arc(32, 32, 6, 0, Math.PI * 2); x.fillStyle = '#1f1a14'; x.fill();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+      this.dot = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: 26, sizeAttenuation: false, depthTest: false, transparent: true, alphaTest: 0.05 })); this.dot.renderOrder = 48; this.dot.frustumCulled = false; this.scene.add(this.dot);
+    }
     this.dot.visible = !!p; if (p) { this.dot.position.set(p[0], this.height(p[0], -p[1]) + 3, -p[1]); this.dot.updateMatrixWorld(true); }
   }
   private dot: THREE.Points | null = null;

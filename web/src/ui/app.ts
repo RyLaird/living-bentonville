@@ -239,11 +239,15 @@ export class App {
     // steepest 100 m, both ways
     let up = 0, dn = 0; for (let a = 0, b = 0; a < P.d.length; a++) { while (b < P.d.length - 1 && P.d[b] - P.d[a] < 100) b++; if (P.d[b] - P.d[a] >= 80) { const g = (P.y[b] - P.y[a]) / (P.d[b] - P.d[a]); up = Math.max(up, g); dn = Math.min(dn, g); } }
     const cross = el('line', { y1: TOP, y2: base, class: 'cx', visibility: 'hidden' }), pt = el('circle', { r: 4, class: 'pt', visibility: 'hidden' }); sv.append(cross, pt);
-    const read = h('p', { class: 'quiet prof-read' }, `Steepest 100 m: ${Math.round(up * 100)}% up, ${Math.round(-dn * 100)}% down. Hover the chart to find a spot on the map.`), idle = read.textContent;
+    const read = h('p', { class: 'quiet prof-read' }, `Steepest 100 m: ${Math.round(up * 100)}% up, ${Math.round(-dn * 100)}% down. Hover the chart to find a spot on the map; click to fly there.`), idle = read.textContent;
     const at = (e: PointerEvent) => { const r = sv.getBoundingClientRect(), d = Math.max(0, Math.min(D, ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * D)); let k = 0; while (k < P.d.length - 1 && P.d[k + 1] < d) k++;
       const x = X(P.d[k]), y = Y(P.y[k]); for (const a of [cross, pt]) a.setAttribute('visibility', 'visible'); cross.setAttribute('x1', String(x)); cross.setAttribute('x2', String(x)); pt.setAttribute('cx', String(x)); pt.setAttribute('cy', String(y));
       read.textContent = `${km(P.d[k])} in, ${height(P.y[k])} up`; T.mark([P.x[k], P.n[k]]); };
-    sv.addEventListener('pointermove', at); sv.addEventListener('pointerleave', () => { for (const a of [cross, pt]) a.setAttribute('visibility', 'hidden'); read.textContent = idle; T.mark(null); });
+    // a click flies to that spot and leaves the marker there
+    let pin: number | null = null; const kAt = (e: PointerEvent) => { const r = sv.getBoundingClientRect(), d = Math.max(0, Math.min(D, ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * D)); let k = 0; while (k < P.d.length - 1 && P.d[k + 1] < d) k++; return k; };
+    sv.addEventListener('pointermove', at);
+    sv.addEventListener('click', (e) => { const k = kAt(e as PointerEvent); pin = k; T.mark([P.x[k], P.n[k]]); this.en.rig.flyTo({ x: P.x[k], z: -P.n[k], dist: Math.min(this.en.rig.goal.dist, 900) }); });
+    sv.addEventListener('pointerleave', () => { for (const a of [cross, pt]) a.setAttribute('visibility', 'hidden'); read.textContent = idle; T.mark(pin == null ? null : [P.x[pin], P.n[pin]]); });
     return h('div', { class: 'profbox' }, sv, read);
   }
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
