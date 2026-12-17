@@ -60,6 +60,10 @@ export interface City {
     water?: [string, number, number, number][];
     /** squares worth a label, as a regular expression on the name */
     squares?: string;
+    /** how close in street names show, as the most metres per pixel (default 0.75; larger shows them from farther out). Test with ?streets=N */
+    streetZoom?: number;
+    /** names along a city's own baked trails, up to this many metres per pixel; off when unset. Test with ?trailnames=N */
+    trailZoom?: number;
   };
   text?: {
     /** what the picture shown with a shared link (static/media/social.jpg, 1200 by 630) is of */

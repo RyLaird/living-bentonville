@@ -23,6 +23,8 @@ import { toX, toZ, toLat, toLon } from '../../shared/geo.ts';
 import { h, hourIn } from './ui/dom.ts';
 import { CITY } from '../../shared/city.ts';
 /** Test switch ?month=7: show the trees and grass as in that month (1 to 12), whatever today's date. */
+// label test switches: ?streets=N shows street names out to N metres per pixel, ?trailnames=N names trails out to N
+const QS = new URLSearchParams(location.search), STREET_HI = Number(QS.get('streets')) || CITY.labels?.streetZoom || 0.75, TRAIL_HI = QS.has('trailnames') ? Number(QS.get('trailnames')) || 1.5 : CITY.labels?.trailZoom ?? 0;
 const SEASON_MONTH = Math.min(12, Math.max(0, Math.round(Number(new URLSearchParams(location.search).get('month')) || 0)));
 const SQUARES = CITY.labels?.squares ? new RegExp(CITY.labels.squares) : null;
 
@@ -58,7 +60,10 @@ const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if 
 const future = new Future(en.scene); void future.load().then((any) => { if (any && app.wantsFuture()) void future.show(true); });
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
-const trails = new Trails(en.scene, (x, z) => en.city.height(x, z)); void trails.load();
+const trails = new Trails(en.scene, (x, z) => en.city.height(x, z));
+// trail names, softly, along each named trail whose layer is on; longer trails win a crowded spot
+const trailNames = () => { if (!TRAIL_HI) return; labels.add(trails.list.flatMap((t, i) => { if (/^Unnamed /.test(t.n) || !trails.visible(t)) return []; const c = trails.center(i); return c ? [{ n: t.n, x: c[0], z: c[1], rank: 64 - Math.min(4, t.km), cls: 'trl', lo: 0, hi: TRAIL_HI }] : []; }), 'trails'); };
+void trails.load().then(() => trailNames());
 const ride = new TrailRide(en.scene, en.rig, (x, z) => en.city.height(x, z), trails); en.onFrame.push((dt) => ride.frame(dt));
 // the trail under the pointer, if trails are baked: picked on the ground, within a few pixels of the line
 const places = new Places(en.scene, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push(() => places.frame());
@@ -73,7 +78,7 @@ const trailAt = (e: PointerEvent | MouseEvent) => { if (!trails.list.length) ret
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night })); // trail system names, while any trail layer is on
 const systemNames = () => labels.add(LAYERS.some((l) => l.on && l.overlay && /^(mtb-|paved$)/.test(l.overlay)) || !overlays.labels.length ? overlays.labels.map((l) => ({ n: l.n, x: l.x, z: -l.north, rank: 14 - Math.min(6, (l.size ?? 0) / 10), cls: 'area', lo: 0.45, hi: 7 + Math.min(10, (l.size ?? 0) / 8) })) : [], 'overlays');
 void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNames(); }); en.onFrame.push(() => overlays.frame());
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); } }); app.learnYears(); app.renderExplore(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); trailNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); } }); app.learnYears(); app.renderExplore(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
 fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
@@ -82,7 +87,7 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
   const names = new Set(en.city.meta.hoods.map((q) => q.n)); for (const p of d.places) { if (p.n === CITY.name) L.push({ n: CITY.name, x: p.x, z: -p.y, rank: 0, cls: 'city', lo: 13, hi: 400 }); else if (p.k === 'city' || p.k === 'town') L.push({ n: p.n, x: p.x, z: -p.y, rank: p.k === 'city' ? 4 : 8, cls: p.k === 'city' ? 'city' : 'town', lo: 3, hi: p.k === 'city' ? 90 : 46 }); else if (p.k === 'island' || p.k === 'islet') L.push({ n: p.n, x: p.x, z: -p.y, rank: 26, cls: 'isl', lo: 0.6, hi: 11 }); else if (!names.has(p.n) && (p.k !== 'square' || SQUARES?.test(p.n)) && ['suburb', 'neighbourhood', 'village', 'quarter', 'square'].includes(p.k)) L.push({ n: p.n, x: p.x, z: -p.y, rank: p.k === 'suburb' ? 24 : 34, cls: 'sub', lo: 0.6, hi: p.k === 'suburb' ? 9 : 4.2 }); }
   for (const [n, x, z, hi] of CITY.labels?.water ?? []) L.push({ n, x, z, rank: 12, cls: 'water', lo: 0.8, hi });
   const top = d.poi.filter((p: any) => p.w && /museum|attraction|stadium|university|library|monument|lighthouse|theatre|park|fort|ship|castle|terminal|zoo|aquarium|college/.test(p.k)).sort((a: any, b: any) => b.a - a.a); const seen = new Set<string>(); let i = 0; for (const p of top) { if (seen.has(p.n) || p.n.length > 34) continue; seen.add(p.n); L.push({ n: p.n, x: p.x, z: -p.y, rank: 40 + i++ * 0.01, cls: 'mark', lo: 0, hi: p.a > 60000 ? 4 : p.a > 6000 ? 2.2 : 1.1, pad: 14 }); if (i > 1400) break; }
-  for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: 0.75 }); labels.set(L);
+  for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: STREET_HI }); labels.set(L);
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
