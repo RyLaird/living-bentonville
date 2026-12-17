@@ -83,6 +83,14 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Bars feel missing (Ryan): check how many bars OSM has around Bentonville against a local list; likely gaps are
         bars not mapped in OSM, or places tagged restaurant that are really bars. Add missing ones to our own list or
         fix them in OSM
+    - Check 1 (Dec 16, Ryan's list): Trailhead Tap is in OSM (bar). Bentonville Taproom (109 S Main St, just off the
+      square) is missing. Stoic Brews Alternative (410 SW A St Ste 8, gluten-free brewery) is in the old Pedaler's Pub
+      space, and OSM still says Pedaler's Pub there: stale OSM, so the map shows a closed bar. Also not in our drinks
+      list: Social Project Brewing (600 SW 41st St) and Lost Forty (8th Street Market). Duplicates to look at:
+      Moonbroch x3, Brick Street Brews x2 (more than one location, or a point and a building). E & J Gallo Winery is
+      probably not a place to drink (check). 3 drinks places have no name
+    - Needs: our own places list (add, rename, retire by OSM id) merged in the bake, so stale or missing places can be
+      fixed without waiting on OSM
 - [x] Focus: an intent brings its places forward (pins 1.4 times larger, names kept) and fades other places to 30%; trails
       stay as they are. Rent a bike: bike shops forward, trailheads kept, camera fits the shops. Eat and drink: coffee,
       breweries and food forward. Closing the card or choosing something else puts everything back.
