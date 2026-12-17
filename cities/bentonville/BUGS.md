@@ -15,6 +15,11 @@ and say how.
       (or the coarse 4 km far ground showing through). Spheres now sit on the ground and hold the tile's real heights
       (`web/src/engine/tiles.ts`). Check that spot again; if roads still dip on steep slopes, the next fix is in the bake:
       sample road heights on the ground mesh's own triangles instead of the smooth grid.
+      Same day, with ?tint=1 (each ground part its own colour): the bare ground pokes up through roads and parks on
+      slopes. That first fix was not it. Cause: the ground mesh is flat triangles on a 31 m grid, but roads and the
+      edges of areas took the smooth (bilinear) height between grid points, and road strips stayed level across a
+      slope; on LiDAR hills that is metres apart. Fix in the bake (`tools/bake/bake.py`): ground(), the exact height
+      of the ground mesh; near tiles cut on triangles; road edges each take the ground's height. Needs a full bake.
 - [ ] Climb figures: now measured from the 2 m LiDAR at bake. Compare a few trails with Strava and note the gap here.
 
 ## Fixed

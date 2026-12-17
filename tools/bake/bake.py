@@ -70,6 +70,15 @@ def bil(G, x, n):
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return bil(HG, x, n)
+def ground(x, n):
+    """The ground exactly as the near ground mesh draws it: each grid cell is two flat triangles, split along the
+    diagonal from its south-east to its north-west corner (see tri_cells). Roads and areas laid on the ground use this,
+    not the smooth bilinear height, so on hills they sit on the ground instead of dipping under it."""
+    fx = np.clip((np.asarray(x, 'f8') - GX0) / CELL, 0, GW - 1.001); fn = np.clip((np.asarray(n, 'f8') - GN0) / CELL, 0, GH - 1.001)
+    i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
+    h00, h10, h01, h11 = HG[j, i], HG[j, i + 1], HG[j + 1, i], HG[j + 1, i + 1]
+    lo = h00 + a * (h10 - h00) + b * (h01 - h00); hi = h11 + (1 - a) * (h01 - h11) + (1 - b) * (h10 - h11)
+    return np.where(a + b <= 1, lo, hi)
 
 # water levels: lakes, ponds and anything the city lists as fresh stay level; water open to the sea follows the tide
 def water_level(g):
@@ -174,6 +183,12 @@ def polys(g):
     for p in shapely.get_parts(g):
         if p.geom_type == 'Polygon' and p.area > 0.05: yield p
         elif p.geom_type == 'GeometryCollection': yield from polys(p)
+def tri_cells(x0, n0, size, k):
+    """Grid cells cut in two along the SE-NW diagonal, counter-clockwise, as the ground() surface assumes."""
+    s = size / k; i, j = np.meshgrid(np.arange(k), np.arange(k)); i, j = i.ravel(), j.ravel(); xa, xb, na, nb = x0 + i * s, x0 + (i + 1) * s, n0 + j * s, n0 + (j + 1) * s
+    up = shapely.polygons(np.stack([np.column_stack([xb, na]), np.column_stack([xb, nb]), np.column_stack([xa, nb]), np.column_stack([xb, na])], 1))
+    dn = shapely.polygons(np.stack([np.column_stack([xb, na]), np.column_stack([xa, nb]), np.column_stack([xa, na]), np.column_stack([xb, na])], 1))
+    return np.concatenate([up, dn])
 def grid_cells(x0, n0, size, k):
     s = size / k; i, j = np.meshgrid(np.arange(k), np.arange(k)); i, j = i.ravel(), j.ravel()
     return shapely.box(x0 + i * s, n0 + j * s, x0 + (i + 1) * s, n0 + (j + 1) * s)
@@ -184,8 +199,8 @@ def drape(mesh, g, cells, ctree, mat, hf, rnd=0):
         shapely.prepare(p)
         full = shapely.contains_properly(p, cells[hit])
         for c in hit[full]:
-            v = shapely.get_coordinates(cells[c])[:4]; z = hf(v[:, 0], v[:, 1])
-            mesh.add(np.column_stack([v, z, np.zeros(4)]), np.tile([mat, 128, 0, rnd], (4, 1)), [0, 1, 2, 0, 2, 3])
+            v = shapely.get_coordinates(cells[c])[:-1]; z = hf(v[:, 0], v[:, 1]); nv = len(v)
+            mesh.add(np.column_stack([v, z, np.zeros(nv)]), np.tile([mat, 128, 0, rnd], (nv, 1)), [0, 1, 2] if nv == 3 else [0, 1, 2, 0, 2, 3])
         for q in shapely.intersection(p, cells[hit[~full]]):
             for r in polys(q):
                 try: v, t = tri_poly(r)
@@ -199,7 +214,9 @@ def densify(c, step):
     for k in range(len(d)):
         for j in range(1, n[k] + 1): out.append(c[k] + (c[k + 1] - c[k]) * (j / n[k]))
     return np.asarray(out)
-def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None):
+def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None, hf=None):
+    """A strip along line c. With hf, each edge of the strip takes the ground's height at that edge (plus a hair), so a
+    road across a slope lies on the slope instead of level with its centre line."""
     if len(c) < 2: return
     d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1]); ok = ln > 0.02
     if not ok.all():
@@ -213,13 +230,14 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
     if s[-1] - s[0] < 8000 and sv[-1] < sv[0]: sv = s * 4 - (s[0] // 8000) * 32000
     N = len(c); w8 = min(255, int(round(w * 4)))
     v = np.empty((2 * N, 4)); v[0::2, :2] = l; v[1::2, :2] = r; v[0::2, 2] = v[1::2, 2] = z; v[0::2, 3] = v[1::2, 3] = sv
+    if hf is not None: v[0::2, 2] = hf(l[:, 0], l[:, 1]) + 0.12; v[1::2, 2] = hf(r[:, 0], r[:, 1]) + 0.12
     at = np.empty((2 * N, 4)); at[:] = [mat, 0, w8, info]; at[0::2, 1] = 0; at[1::2, 1] = 255
     i = np.arange(N - 1) * 2; idx = np.column_stack([i + 1, i + 3, i, i, i + 3, i + 2])
     mesh.add(v, at, idx)
     if cap:
         for e, sg in ((0, -1), (N - 1, 1)):
             dirv = u[0 if e == 0 else -1] * sg; nv = np.array([-dirv[1], dirv[0]]); th = np.linspace(0, math.pi, 5)
-            pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, np.full(5, z[e]), np.full(5, sv[e])])
+            pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, hf(pts[:, 0], pts[:, 1]) + 0.12 if hf is not None else np.full(5, z[e]), np.full(5, sv[e])])
             ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     if skirt:
@@ -266,12 +284,12 @@ def ground_tile(tx, ty):
     land, oc, inl, wt, pr = land_water(bx)
     hasland = not land.is_empty and land.area > 1 or pr.area > 1
     if not hasland and inl.area < 1: return None
-    cells = grid_cells(x0, n0, TILE, 32); ct = STRtree(cells)
+    cells = tri_cells(x0, n0, TILE, 32); ct = STRtree(cells)
     base, ov_, st, wa = Mesh(), Mesh(), Mesh(), Mesh()
-    drape(base, land, cells, ct, MAT['land'], height)
-    skirt_edges(base, land, bx, height, 7, MAT['seawall'])
+    drape(base, land, cells, ct, MAT['land'], ground)
+    skirt_edges(base, land, bx, ground, 7, MAT['seawall'])
     po = pr.difference(land).buffer(0)
-    pz = lambda x, n: np.maximum(height(x, n), 2.5)
+    pz = lambda x, n: np.maximum(ground(x, n), 2.5)
     if not po.is_empty: drape(base, po, cells, ct, MAT['pier'], pz); skirt_edges(base, po, bx, pz, 1.6, MAT['pier'])
     for q, k in wt:
         lvl = W_ITEMS[k][1]; hf = (lambda x, n, l=lvl: np.full(np.shape(x), l)) if lvl is not None else (lambda x, n: np.maximum(bil(LOWG, x, n) - 0.4, 0.75))
@@ -283,33 +301,33 @@ def ground_tile(tx, ty):
         for k in sorted(byc.get(c, [])):
             q = shapely.intersection(AREAS[k][0], bx)
             if seen_land is not None and not q.is_empty: q = shapely.intersection(q, seen_land)
-            drape(ov_, q, cells, ct, MAT[c], height, rnd=k % 256)
+            drape(ov_, q, cells, ct, MAT[c], ground, rnd=k % 256)
     rk = [k for k in rd_tree.query(bx.buffer(20), predicate='intersects')]
     surf = sorted([k for k in rk if not ROADS[k][4]], key=lambda k: (-ROADS[k][1], k))
     def pieces(k):
         g = ROADS[k][0]
         for p in clip_lines(g, bx.buffer(0.01)):
-            c = densify(shapely.get_coordinates(p)[:, :2], 24); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0
+            c = densify(shapely.get_coordinates(p)[:, :2], 6); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0
     P = {k: list(pieces(k)) for k in surf}
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]
         if cl in (2, 3, 4, 5) and not link:
-            for c, s0 in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], height(c[:, 0], c[:, 1]))
+            for c, s0 in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], ground(c[:, 0], c[:, 1]), hf=ground)
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
-        for c, s0 in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info, along0=s0)
+        for c, s0 in P[k]: ribbon(ov_, c, w, mat, ground(c[:, 0], c[:, 1]), info, along0=s0, hf=ground)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'taxiway':
-            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, w, MAT['taxiway'], height(c[:, 0], c[:, 1]))
+            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 6); ribbon(ov_, c, w, MAT['taxiway'], ground(c[:, 0], c[:, 1]), hf=ground)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'runway':
-            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, max(w, 30), MAT['runway'], height(c[:, 0], c[:, 1]), 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 6); ribbon(ov_, c, max(w, 30), MAT['runway'], ground(c[:, 0], c[:, 1]), 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), hf=ground)
     for k in rl_tree.query(bx, predicate='intersects'):
         g, kd, br, tn, nm, sv = RAILS[k]
         if br: continue
-        for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, 3.0, MAT['rail'], height(c[:, 0], c[:, 1]), 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+        for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 6); ribbon(ov_, c, 3.0, MAT['rail'], ground(c[:, 0], c[:, 1]), 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), hf=ground)
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
         for k in tree.query(bx, predicate='intersects'):
             if (tag, k) not in PROF: continue
