@@ -6,8 +6,8 @@ set -e
 cd "$(dirname "$0")/.."; . tools/city.sh
 [ -f "$CITY_DIR/tiles.env" ] || { echo "$CITY has no published tiles ($CITY_DIR/tiles.env is missing); build them with: npm run bake"; exit 1; }
 . "$CITY_DIR/tiles.env"
-BASE=${CITY_URL:?"$CITY_DIR/tiles.env does not say where the tiles are published (CITY_URL)"}
-T=${1:-}; if [ -z "$T" ]; then mkdir -p release; T=release/$CITY_FILE; [ -s "$T" ] || { echo "downloading $BASE/$CITY_FILE"; curl -fL --retry 3 -o "$T.part" "$BASE/$CITY_FILE"; mv "$T.part" "$T"; }; fi
+# a local file needs no address; a download does
+T=${1:-}; if [ -z "$T" ]; then BASE=${CITY_URL:?"$CITY_DIR/tiles.env does not say where the tiles are published (CITY_URL)"}; mkdir -p release; T=release/$CITY_FILE; [ -s "$T" ] || { echo "downloading $BASE/$CITY_FILE"; curl -fL --retry 3 -o "$T.part" "$BASE/$CITY_FILE"; mv "$T.part" "$T"; }; fi
 echo "$CITY_SHA256  $T" | sha256sum -c - || { echo "checksum mismatch"; exit 1; }
 P=$(dirname "$TILES"); mkdir -p "$P"; rm -rf "$TILES.new"; mkdir "$TILES.new"; tar -xf "$T" -C "$TILES.new" --strip-components=1
 rm -rf "$TILES.old"; [ -d "$TILES" ] && mv "$TILES" "$TILES.old"; mv "$TILES.new" "$TILES"; rm -rf "$TILES.old"
