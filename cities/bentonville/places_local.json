@@ -33,9 +33,9 @@
       "what": "Bar"
     },
     {
-      "match": "Bike Werx",
+      "match": "Bike Works",
       "retire": true,
-      "note": "Closed (Ryan, Dec 2026)."
+      "note": "Closed, Bella Vista (Ryan, Dec 2026)."
     },
     {
       "match": "Night Owl Tavern",

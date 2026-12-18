@@ -236,5 +236,5 @@ from "I want to...", not a separate window. A page of its own stays possible lat
 ## Corrections done
 
 - [x] Dec 18: Conjunction Junction and Victim of Gravity removed (no longer at Hand Cut Hollow): `trail_names.json` → `retire`
-- [x] Dec 18: Bike Werx and Night Owl closed: `places_local.json` → `retire`
+- [x] Dec 18: Bike Works (Bella Vista) and Night Owl Tavern closed: `places_local.json` → `retire`
 - [x] Dec 18: Water and restrooms layer on by default
