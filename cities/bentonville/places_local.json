@@ -31,6 +31,16 @@
     {
       "match": "Trailhead Tap",
       "what": "Bar"
+    },
+    {
+      "match": "Bike Werx",
+      "retire": true,
+      "note": "Closed (Ryan, Dec 2026)."
+    },
+    {
+      "match": "Night Owl",
+      "retire": true,
+      "note": "Closed (Ryan, Dec 2026)."
     }
   ]
 }
