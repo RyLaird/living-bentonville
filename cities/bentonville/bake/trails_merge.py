@@ -46,6 +46,7 @@ NAMES = config('trail_names.json')
 ALIAS = NAMES.get('aliases', {})
 PATTERNS = [(re.compile(a), b) for a, b in NAMES.get('patterns', [])]
 NAME_AT = NAMES.get('name_at', [])   # our own names for unnamed trails, by a point on them
+RETIRE = {r['name']: r.get('system') for r in NAMES.get('retire', [])}   # trails gone on the ground but still in OpenStreetMap
 SYSTEMS = config('systems.json').get('systems', [])
 SYSTEM_OF_NAME = {n: sy['name'] for sy in SYSTEMS for n in sy.get('trails', [])}
 
@@ -315,6 +316,15 @@ for n, (g, idx) in enumerate(sorted(components, key=lambda gm: -sum(segs[i]['pro
         sp = {k: v for k, v in s['properties'].items() if not k.startswith('_')}
         seg_out.append({'type': 'Feature', 'id': s['id'], 'geometry': s['geometry'],
                         'properties': {**sp, 'trail': tid, 'trail_name': props['name'], 'trail_system': system}})
+
+# ---------- trails that are gone on the ground: dropped by name (and system, when given), with their pieces ----------
+if RETIRE:
+    gone = {t['id'] for t in trails if t['properties']['name'] in RETIRE and RETIRE[t['properties']['name']] in (None, t['properties']['system'])}
+    for t in trails:
+        if t['id'] in gone: print(f"retired {t['properties']['name']} ({t['properties']['system'] or 'no system'}, {t['properties']['km']:.2f} km)")
+    for n in RETIRE:
+        if not any(t['properties']['name'] == n for t in trails): print(f'trail_names.json retire: no trail named "{n}"')
+    trails = [t for t in trails if t['id'] not in gone]; seg_out = [s for s in seg_out if s['properties']['trail'] not in gone]
 
 # ---------- our names for unnamed trails, by place: the unnamed trail with the most length within reach of the point ----------
 for at in NAME_AT:

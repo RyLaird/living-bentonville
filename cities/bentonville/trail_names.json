@@ -1,5 +1,5 @@
 {
-  "_about": "Names that mean the same trail. trails_merge.py joins pieces under the name on the right. Our own list: edit freely. The original OpenStreetMap names stay on each piece (osm_names). name_at: our own name for an unnamed trail, the one with the most length within within_m metres of lat/lon (kind, optional, limits it to one kind).",
+  "_about": "Names that mean the same trail. trails_merge.py joins pieces under the name on the right. Our own list: edit freely. The original OpenStreetMap names stay on each piece (osm_names). name_at: our own name for an unnamed trail, the one with the most length within within_m metres of lat/lon (kind, optional, limits it to one kind). retire: trails gone on the ground but still in OpenStreetMap, dropped by name (system optional).",
   "aliases": {
     "Razorback Greenway-BR:US:51": "Razorback Greenway",
     "Razorback Regional Greenway": "Razorback Greenway"
@@ -17,6 +17,16 @@
       "lon": -94.209109,
       "within_m": 60,
       "note": "The ramp that climbs the outside of The Ledger, a bikeable office building, 240 S Main St. Unnamed paved path in OpenStreetMap."
+    }
+  ],
+  "retire": [
+    {
+      "name": "Conjunction Junction",
+      "note": "No longer at Hand Cut Hollow (Ryan, Dec 2026)."
+    },
+    {
+      "name": "Victim of Gravity",
+      "note": "No longer at Hand Cut Hollow (Ryan, Dec 2026)."
     }
   ]
 }

@@ -50,7 +50,7 @@ PLACE_LAYERS = [
     ('trailheads', 'Trailheads', 'Streets', True, '#e8d5a3', 'Trailhead'),
     ('bike-shops', 'Bike shops and rentals', 'Streets', True, '#6a9a4b', 'Bike shop'),
     ('bike-fix', 'Repair stations', 'Streets', True, '#c98a3a', 'Bike repair station'),
-    ('water', 'Water and restrooms', 'Streets', False, '#4b8fb0', 'Water and restrooms'),
+    ('water', 'Water and restrooms', 'Streets', True, '#4b8fb0', 'Water and restrooms'),
     ('coffee', 'Coffee', 'City life', True, '#a0704c', 'Coffee'),
     ('drinks', 'Breweries and bars', 'City life', True, '#c9a24a', 'Brewery or bar'),
     ('food', 'Food', 'City life', False, '#c4703f', 'Food'),

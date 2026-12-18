@@ -142,7 +142,7 @@ the map; OZ is for checking until its use is agreed.
 
 - [x] Trail system labels at mid zoom, from the merged systems (names tidied in `systems.json` → `labels`)
 - [ ] **Section names** inside large systems, once the Back 40 is subdivided (see `systems.json` to-do)
-- [ ] Trail names along the line when zoomed in
+- [x] Trail names when zoomed in (Dec 17: soft italic, `city.json` → `labels.trailZoom`); street names repeat along long roads
 
 ## Clickable trails
 
@@ -191,11 +191,11 @@ the map; OZ is for checking until its use is agreed.
       photo: e.g. a short form per kind (name, where via Option-click, what is wrong or worth knowing), landing as a GitHub
       issue or in a sheet Ryan reviews; anything for OpenStreetMap goes there too. Today: About > Help improve the map
 - [ ] Contact the developer in About (Ryan to choose: email, a form, or GitHub only)
-- [ ] Ryan's name and link under the title (`city.json` → `by`), and a sharing picture (`static/media/social.jpg`)
+- [x] Sharing picture (`static/media/social.jpg`, Coler at golden hour); byline under the title turned off (`byline: false`), credit kept in About
 
 ## Going public
 
-- [ ] Publish at RideBentonville.com (Ryan's domain): deploy (see `docs/DEPLOY.md`), then set `home` in `city.json`
+- [x] Published at RideBentonville.com, Dec 17 (DigitalOcean + Cloudflare tunnel, `deploy/push.sh`)
 - [ ] Add Ride Bentonville to Living World (the engine author's request), keep "Built on Living Boston" in About
 - [ ] Offer the general engine improvements (overlay styles, clickable trails and places, per-city layers and feeds,
       the launcher) back to living-boston as a pull request, so future engine updates merge cleanly
@@ -232,3 +232,9 @@ from "I want to...", not a separate window. A page of its own stays possible lat
 - [ ] Fix OpenStreetMap from the reports: difficulty, one-way, Back 40 systems (to-do list in `bake/README.md`)
 - [ ] OZ: hear back from CAST / Trailblazers on using their data (Ryan)
 - [ ] Offer the overlay styles (`overlays.ts`) back to living-boston as a pull request
+
+## Corrections done
+
+- [x] Dec 18: Conjunction Junction and Victim of Gravity removed (no longer at Hand Cut Hollow): `trail_names.json` → `retire`
+- [x] Dec 18: Bike Werx and Night Owl closed: `places_local.json` → `retire`
+- [x] Dec 18: Water and restrooms layer on by default
