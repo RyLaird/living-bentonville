@@ -15,7 +15,7 @@ export interface MapPlace { n: string; named?: boolean; k: string; layer?: strin
 export interface PlaceStyle {
   groups?: Record<string, { pin?: string }>; edge?: string; icon?: string; night?: number;
   sign?: { board?: string; edge?: string; icon?: string };
-  kinds?: Record<string, { group?: string; icon?: string; shape?: 'pin' | 'sign'; /** pin size against the rest (1) */ size?: number }>;
+  kinds?: Record<string, { group?: string; icon?: string; shape?: 'pin' | 'sign'; /** pin size against the rest (1) */ size?: number; /** pin opacity, 0 to 1 (default 1) */ opacity?: number }>;
   names?: { zoom?: number; trailheadZoom?: number };
 }
 
@@ -27,7 +27,7 @@ const PIN_PX = 34, SIGN_PX = 42;
 
 export class Places {
   list: MapPlace[] = []; style: PlaceStyle | null = null; private grid = new Map<number, number[]>();
-  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial; px: number; dim?: boolean }[] = []; focused: string[] | null = null; context: string[] = [];
+  private sets: { layer: string; obj: THREE.Points; mat: THREE.PointsMaterial; px: number; dim?: boolean; op: number }[] = []; focused: string[] | null = null; context: string[] = [];
   constructor(private scene?: THREE.Scene, private height?: (x: number, z: number) => number, private night?: () => number) {}
 
   async load(): Promise<boolean> {
@@ -78,7 +78,7 @@ export class Places {
   /** Each frame: markers follow their layer's switch and soften after dark. */
   frame() {
     const n = this.night?.() ?? 0, k = 1 - (this.style?.night ?? 0.3) * n, fade = 0.65 + (0.3 - 0.65) * n; // pins outside a focus: lighter fade by day, stronger after dark
-    for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k); s.mat.opacity = s.dim ? fade : 1; }
+    for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k); s.mat.opacity = (s.dim ? fade : 1) * s.op; }
   }
 
   private async draw() {
@@ -88,7 +88,7 @@ export class Places {
       const P: number[] = []; for (const p of ps) P.push(p.x, this.height!(p.x, -p.north) + 1, -p.north);
       const mat = new THREE.PointsMaterial({ map: tex, size: px * 2, sizeAttenuation: false, transparent: true, alphaTest: 0.04, depthTest: false, depthWrite: false });
       const obj = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)), mat); obj.renderOrder = 48; obj.frustumCulled = false;
-      this.scene!.add(obj); this.sets.push({ layer, obj, mat, px });
+      this.scene!.add(obj); this.sets.push({ layer, obj, mat, px, op: this.style?.kinds?.[layer]?.opacity ?? 1 });
     }
   }
 

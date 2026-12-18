@@ -142,7 +142,7 @@
     }
   },
   "places": {
-    "_about": "Place pins (variant B: one pin shape, two muted group colours, cream pictogram). Pictograms are cities/bentonville/static/icons/<icon>.svg. 'night' dims the markers after dark (0 none, 1 black). A kind's 'size' scales its pin (water and restrooms are smaller and grey, findable but quiet).",
+    "_about": "Place pins (variant B: one pin shape, two muted group colours, cream pictogram). Pictograms are cities/bentonville/static/icons/<icon>.svg. 'night' dims the markers after dark (0 none, 1 black). A kind's 'size' scales its pin and 'opacity' fades it (water and restrooms are smaller and grey, findable but quiet).",
     "groups": {
       "ride": {
         "pin": "#3b4d31"
@@ -179,7 +179,8 @@
       "water": {
         "group": "utility",
         "icon": "water",
-        "size": 0.72
+        "size": 0.9,
+        "opacity": 0.6
       },
       "coffee": {
         "group": "eat",
@@ -200,7 +201,8 @@
       "restrooms": {
         "group": "utility",
         "icon": "restroom",
-        "size": 0.72
+        "size": 0.9,
+        "opacity": 0.6
       }
     },
     "names": {
