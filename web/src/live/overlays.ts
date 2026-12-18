@@ -40,7 +40,7 @@ export class Overlays {
   /** Read the list and add its layers. Quiet in a city that has none. */
   async load(): Promise<boolean> {
     try {
-      const r = await fetch('/city/o/meta.json', { priority: 'low' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[]; labels?: OverlayLabel[] }; this.v = m.v; this.labels = (m.labels ?? []).filter((l) => typeof l.n === 'string' && Number.isFinite(l.x) && Number.isFinite(l.north));
+      const r = await fetch('/city/o/meta.json', { priority: 'low', cache: 'no-cache' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[]; labels?: OverlayLabel[] }; this.v = m.v; this.labels = (m.labels ?? []).filter((l) => typeof l.n === 'string' && Number.isFinite(l.x) && Number.isFinite(l.north));
       for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: o.icon === 'pin' || o.icon === 'sign' ? o.icon : 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
       return m.overlays.length > 0 || this.labels.length > 0;
     } catch { return false; }

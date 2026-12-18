@@ -19,7 +19,7 @@ export class Trails {
 
   async load(): Promise<boolean> {
     try {
-      const r = await fetch('/city/o/trails.json', { priority: 'low' }); if (!r.ok) return false; const d = (await r.json()) as { v?: string; trails: Trail[] };
+      const r = await fetch('/city/o/trails.json', { priority: 'low', cache: 'no-cache' }); if (!r.ok) return false; const d = (await r.json()) as { v?: string; trails: Trail[] };
       this.list = (d.trails ?? []).filter((t) => t && typeof t.n === 'string' && Array.isArray(t.lines));
       this.list.forEach((t, i) => { for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) {
         const x0 = Math.floor(Math.min(s[k], s[k + 2]) / CELL), x1 = Math.floor(Math.max(s[k], s[k + 2]) / CELL), n0 = Math.floor(Math.min(s[k + 1], s[k + 3]) / CELL), n1 = Math.floor(Math.max(s[k + 1], s[k + 3]) / CELL);

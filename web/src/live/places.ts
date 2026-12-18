@@ -32,7 +32,7 @@ export class Places {
 
   async load(): Promise<boolean> {
     try {
-      const r = await fetch('/city/o/places.json', { priority: 'low' }); if (!r.ok) return false; const d = (await r.json()) as { style?: PlaceStyle; places: MapPlace[] };
+      const r = await fetch('/city/o/places.json', { priority: 'low', cache: 'no-cache' }); if (!r.ok) return false; const d = (await r.json()) as { style?: PlaceStyle; places: MapPlace[] };
       this.list = (d.places ?? []).filter((p) => p && typeof p.n === 'string' && Number.isFinite(p.x) && Number.isFinite(p.north)); this.style = d.style ?? null;
       this.list.forEach((p, i) => { const key = Math.floor(p.x / CELL) * 65536 + Math.floor(p.north / CELL), c = this.grid.get(key); if (c) c.push(i); else this.grid.set(key, [i]); });
       if (this.style && this.scene && this.height) await this.draw();
