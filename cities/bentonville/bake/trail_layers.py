@@ -50,7 +50,8 @@ PLACE_LAYERS = [
     ('trailheads', 'Trailheads', 'Streets', True, '#e8d5a3', 'Trailhead'),
     ('bike-shops', 'Bike shops and rentals', 'Streets', True, '#6a9a4b', 'Bike shop'),
     ('bike-fix', 'Repair stations', 'Streets', True, '#c98a3a', 'Bike repair station'),
-    ('water', 'Water and restrooms', 'Streets', True, '#4b8fb0', 'Water and restrooms'),
+    ('water', 'Drinking water', 'Streets', True, '#4b8fb0', 'Drinking water'),
+    ('restrooms', 'Restrooms', 'Streets', True, '#6c7a82', 'Restrooms'),
     ('coffee', 'Coffee', 'City life', True, '#a0704c', 'Coffee'),
     ('drinks', 'Breweries and bars', 'City life', True, '#c9a24a', 'Brewery or bar'),
     ('food', 'Food', 'City life', False, '#c4703f', 'Food'),
@@ -174,6 +175,8 @@ places, kept = [], {}
 for f in raw:
     t, (lon, lat) = f['properties'], f['geometry']['coordinates']
     k = t['kind']
+    if k == 'water' and t.get('amenity') == 'toilets':
+        k = 'restrooms'   # restrooms get their own pin and switch
     if k not in SPEC or not inside(lon, lat):
         continue
     x, n = fwd(lon, lat)

@@ -7,7 +7,7 @@ own and reload the page: no code or bake needed.
 - **One colour:** draw in any single colour; the engine recolours it (cream by default, see `trail_style.json` → `places`).
   Fills and strokes both work; transparency is kept.
 - **Readable small:** it shows at about 12 px inside a pin, so keep strokes about 2 px and shapes simple.
-- **Names:** `trailhead.svg` (inside the trailhead sign), `bike.svg`, `repair.svg`, `water.svg`, `coffee.svg`,
+- **Names:** `trailhead.svg` (inside the trailhead sign), `bike.svg`, `repair.svg`, `water.svg`, `restroom.svg`, `coffee.svg`,
   `drinks.svg`, `food.svg`, `stay.svg`. Which place kind uses which file is in `trail_style.json` → `places.kinds`.
 - From Canva: export as SVG, square, transparent background.
 
