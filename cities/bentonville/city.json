@@ -239,6 +239,7 @@
   },
   "world": false,
   "byline": false,
+  "feed": false,
   "repo": "https://github.com/RyLaird/living-bentonville",
   "explore": [
     {

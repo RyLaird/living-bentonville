@@ -121,6 +121,8 @@ export interface City {
   world?: boolean;
   /** false leaves the line under the title (who made it, Part of Living World) out of the map; About still says it */
   byline?: boolean;
+  /** false hides the City activity box in the lower left */
+  feed?: boolean;
   /**
    * The Layers panel for this city. `hide`: layer ids left out of the panel and off (things the city has no data for).
    * `on` / `off`: layer ids shown or not from the start (a visitor's own choice, once made, is kept). `groups`: a group's
