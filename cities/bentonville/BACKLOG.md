@@ -227,6 +227,9 @@ Ryan's goal: "Plan your ride" works like the Fogline planner (Ryan's own artifac
 with the most iconic rides and our local touches. Lives inside the main map as a planner panel over the 3D view, opened
 from "I want to...", not a separate window. A page of its own stays possible later (for phones or sharing a link).
 
+- [ ] Bike-friendly streets (Ryan, Dec 22): check which streets the map shows as good to ride. Several Ryan knows to be very bike
+      friendly are not shown as such. Get the list from Ryan, compare it with what OpenStreetMap says (bike lanes, sidepaths, speed
+      limits), keep our own fixes in a list, and use it in the ride planner and in Deal me a day (`city.json` → `rides`)
 - [ ] Routing in the browser like Fogline: the bake writes a compact graph of trails, Greenway, paths and quiet roads
       (with LiDAR heights per point); a Web Worker finds routes. Bentonville is small, so no BRouter or GraphHopper
       server is needed. Uses difficulty, one-way and surface tags; replaces the earlier BRouter/GraphHopper idea
