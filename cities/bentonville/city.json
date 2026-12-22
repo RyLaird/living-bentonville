@@ -321,5 +321,18 @@
       "label": "Find a place to stay",
       "later": true
     }
-  ]
+  ],
+  "rides": {
+    "links": [
+      { "n": "along the Razorback Greenway", "trail": "Razorback Greenway", "serves": ["Back 40", "Slaughter Pen"], "end": [0, 0] },
+      { "n": "downtown", "line": [[0, 0]], "near": 600, "serves": ["Coler", "Slaughter Pen", "Back 40"], "end": [0, 0] },
+      { "n": "by 8th Street", "line": [[-3801, 791], [-3541, 829], [-3429, 827], [-3372, 797], [-2456, 797], [-2392, 816], [-2283, 941], [-2221, 969], [-1905, 987], [-1581, 914], [-171, 941], [352, 926], [1588, 971], [3121, 981], [3402, 861]], "serves": ["Coler", "Slaughter Pen", "Back 40"] },
+      { "n": "by 3rd Street", "line": [[-3531, -360], [-2639, -358], [-2455, -335], [-6, -277]], "serves": ["Coler"] }
+    ],
+    "notes": {
+      "Coler": "From downtown, 3rd Street is one of the best ways in.",
+      "Back 40": "The Greenway links it to Bentonville: ride out, then finish back in town.",
+      "Handcut Hollow": "Harder to reach by bike: it is across the highway, by gravel back roads from Bentonville."
+    }
+  }
 }
