@@ -107,12 +107,6 @@ let skyT = 0; function sky(dt: number) {
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
-// ?area=clay, white, own, sage or gold: the colours of the buildings lit under Explore areas (roof, wall, how much, glow)
-const AREA_LOOKS: Record<string, [number[], number[], number, number[]]> = {
-  clay: [[0.36, 0.155, 0.10], [0.90, 0.77, 0.62], 0.95, [0.7, 0.36, 0.2]], white: [[1.0, 0.97, 0.9], [0.98, 0.93, 0.84], 0.95, [1, 0.86, 0.66]],
-  sage: [[0.15, 0.24, 0.155], [0.86, 0.83, 0.70], 0.95, [0.5, 0.62, 0.4]], own: [[1, 1, 1], [1, 1, 1], 0, [1, 0.8, 0.55]], gold: [[0.95, 0.66, 0.25], [0.98, 0.84, 0.6], 0.92, [1, 0.62, 0.24]],
-};
-{ const l = AREA_LOOKS[QS.get('area') ?? ''] ?? AREA_LOOKS.clay; U.uAreaRoof.value.fromArray(l[0]); U.uAreaWall.value.fromArray(l[1]); U.uAreaMix.value = l[2]; U.uAreaGlow.value.fromArray(l[3]); }
 en.onFrame.push((dt) => { const to = en.city.areaOn ? 1 : 0, u = U.uArea; u.value = Math.abs(to - u.value) < 0.004 ? to : u.value + (to - u.value) * (1 - Math.exp(-dt * 3)); });
 en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 // Dismissing the loading screen and landing the opening view are one step. When tiles are slow, the 15 s

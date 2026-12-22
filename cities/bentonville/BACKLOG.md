@@ -74,7 +74,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] Riding weather outlook (launcher label: "Check upcoming ride weather"): 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
       Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
 - [x] Find a trail: difficulty, length and system filters; the list flies to a trail
-- [x] Explore areas: the area picked is lit on the map, its buildings in one color (`?area=` tries others) with the rest quieted, or its trail system's
+- [x] Explore areas: the area picked is lit on the map, its buildings in brick red with the rest quieted, or its trail system's
       trails lifted in their own colors with the rest faded, as in Find a trail (`city.json` → `places`, the third item of each)
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
 - [ ] **Eat and drink, built around a ride day** (Eat and drink is only a small start today):

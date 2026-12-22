@@ -10,7 +10,7 @@ void main(){ vHi=hi4.x; vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; varying float vHi; uniform float uMode,uMaskLo,uAreaMix; uniform vec3 uAreaRoof,uAreaWall,uAreaGlow;
+varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; varying float vHi; uniform float uMode,uMaskLo;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -69,9 +69,9 @@ void main(){
   if(tint==6){ alb=vec3(.92,.92,.94); emit=mix(vec3(1.,.96,.92),vec3(1.,.12,.08),smoothstep(.22,.3,abs(vH/max(H,1.)-.55)))*uLamps*1.4; }
   if(st==8){ ao=.95; if(up>.93){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*(tint==9?.09:.03); }
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
-  ${'' /* an area is picked: its buildings take the area's colours, the rest settle toward the ground */}
-  if(uArea>0.){ float on=step(.5,vHi), g=dot(alb,vec3(.3,.6,.1)); vec3 warm=up>.32?uAreaRoof:mix(uAreaWall,alb,.30), quiet=mix(vec3(g),vec3(.56,.51,.43),.6);
-    alb=mix(alb,mix(quiet,warm,on),uArea*mix(.72,uAreaMix,on)); spec*=1.-.5*uArea; emit*=mix(1.,mix(.35,1.3,on),uArea); emit+=uAreaGlow*on*uArea*(.03+.10*uLamps); }
+  ${'' /* an area is picked: its buildings take brick red roofs and cream walls, the rest settle toward the ground */}
+  if(uArea>0.){ float on=step(.5,vHi), g=dot(alb,vec3(.3,.6,.1)); vec3 warm=up>.32?vec3(.36,.155,.10):mix(vec3(.90,.77,.62),alb,.30), quiet=mix(vec3(g),vec3(.56,.51,.43),.6);
+    alb=mix(alb,mix(quiet,warm,on),uArea*mix(.72,.95,on)); spec*=1.-.5*uArea; emit*=mix(1.,mix(.35,1.3,on),uArea); emit+=vec3(.7,.36,.2)*on*uArea*(.03+.10*uLamps); }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   vec3 c=lit(alb,N,vW,ao);
   if(spec>.01){ vec3 R=reflect(-V,N); float fr=.06+.82*pow(1.-max(dot(N,V),0.),4.); vec3 s=sky(vec3(R.x,max(R.y,.02),R.z)); float skyK=mix(.55,1.,smoothstep(-.1,.4,R.y)); s=mix(uGndCol*1.2,s,skyK);
