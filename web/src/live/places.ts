@@ -72,13 +72,20 @@ export class Places {
     this.focused = layers && layers.length ? layers : null; this.context = this.focused ? context : [];
     for (const s of this.sets) { const on = !this.focused || this.focused.includes(s.layer), keep = on || context.includes(s.layer); s.mat.size = s.px * 2 * (this.focused && on ? 1.4 : 1); s.dim = !keep; s.obj.renderOrder = this.focused && on ? 49 : 48; }
   }
+  /** Pick out one place: its marker grows from its tip, over the others. Used when it is pointed at on the map or in a list. */
+  light(i: number | null) {
+    if (i === this.lit) return; this.lit = i; const p = i == null ? null : this.list[i], s = p && this.sets.find((q) => q.layer === (p.layer ?? '')); this.lamp?.removeFromParent(); this.lamp?.geometry.dispose(); this.lamp?.material.dispose(); this.lamp = null; if (!p || !s || !this.scene || !this.height) return;
+    this.lamp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([p.x, this.height(p.x, -p.north) + 1, -p.north], 3)), s.mat.clone()); this.lamp.renderOrder = 50; this.lamp.frustumCulled = false; this.lampT = 0; this.lampSet = s; this.scene.add(this.lamp);
+  }
+  lit: number | null = null; private lamp: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | null = null; private lampT = 0; private lampSet: { mat: THREE.PointsMaterial; obj: THREE.Points } | null = null;
   private size(layer?: string) { return (layer && this.style?.kinds?.[layer]?.size) || 1; }
   private grow(layer?: string) { return this.focused?.includes(layer ?? '') ? 1.4 : 1; }
 
   /** Each frame: markers follow their layer's switch and soften after dark. */
-  frame() {
+  frame(dt = 0.016) {
     const n = this.night?.() ?? 0, k = 1 - (this.style?.night ?? 0.3) * n, fade = 0.65 + (0.3 - 0.65) * n; // pins outside a focus: lighter fade by day, stronger after dark
     for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k); s.mat.opacity = (s.dim ? fade : 1) * s.op; }
+    if (this.lamp && this.lampSet) { this.lampT = Math.min(1, this.lampT + dt / 0.16); const e = 1 - (1 - this.lampT) ** 3; this.lamp.material.size = this.lampSet.mat.size * (1 + 0.3 * e); this.lamp.material.color.setScalar(k); this.lamp.material.opacity = 1; this.lamp.visible = this.lampSet.obj.visible; }
   }
 
   private async draw() {

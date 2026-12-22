@@ -39,7 +39,7 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void }) {
-    this.opts = new DisplayOptions(en, this.panel);
+    this.opts = new DisplayOptions(en, this.panel); this.listLinks();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       this.compass,
@@ -177,7 +177,7 @@ export class App {
   private go(id: string) {
     const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
     if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
-    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
+    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); this.eatKind = 'any'; }
     this.select({ t: 'intent', id });
     if (!x.later && App.FOCUS[id]) { this.setFocus(id); if (id === 'rent') this.fit((this.hooks.places?.list ?? []).filter((p) => p.layer === 'bike-shops')); }
   }
@@ -237,7 +237,7 @@ export class App {
     if (!shops.length) return [h('p', { class: 'quiet' }, 'No bike shops on this map yet.')];
     const dist = (m: number) => (METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609).toFixed(1)} mi`);
     const nearest = (p: { x: number; north: number }) => heads.reduce<{ n: string; d: number } | null>((b, t) => { const d = Math.hypot(t.x - p.x, t.north - p.north); return !b || d < b.d ? { n: t.named ? t.n : 'a trailhead', d } : b; }, null);
-    const row = (p: (typeof P)[number]) => { const t = nearest(p); return h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
+    const row = (p: (typeof P)[number]) => { const t = nearest(p), i = P.indexOf(p); return h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
     const V = this.view(), seen = shops.filter((p) => V.sees(p.x, -p.north)), mid = (p: (typeof P)[number]) => Math.hypot(p.x - V.cx, -p.north - V.cz);
     const rent = seen.filter((p) => p.rent).sort((a, b) => mid(a) - mid(b)), other = seen.filter((p) => !p.rent).sort((a, b) => mid(a) - mid(b)), out = shops.length - seen.length;
     return [
@@ -250,14 +250,40 @@ export class App {
       h('p', { class: 'quiet' }, 'From OpenStreetMap. Distances are straight-line to the nearest trailhead. Know a shop that rents? Mark it in OpenStreetMap ("rents bicycles") and it shows here after the next bake.')];
   }
 
-  /** Coffee, breweries and food nearest the square (or the view), switched on and listed. */
+  /** Coffee, breweries and food around the middle of the view, wherever that is; when the view holds none, the closest beyond it. */
   private eatCard(): (Node | null)[] {
-    const P = this.hooks.places?.list ?? [], V = this.view(), all = P.filter((p) => p.named && ['coffee', 'drinks', 'food'].includes(p.layer ?? ''));
-    if (!all.length) return [h('p', { class: 'quiet' }, 'No coffee, breweries or food on this map yet.')];
-    const seen = all.filter((p) => V.sees(p.x, -p.north)), near = seen.map((p) => ({ p, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).sort((a, b) => a.d - b.d).slice(0, 30);
-    if (!near.length) return [h('p', { class: 'quiet' }, 'None in view: zoom out or pan to find coffee, breweries and food.')];
-    return [h('p', { class: 'quiet' }, `${seen.length} in view${seen.length > near.length ? `, the ${near.length} nearest the middle of the map shown` : ', nearest the middle of the map first'}. Distances from the middle.`),
-      h('div', { class: 'xlist' }, ...near.map(({ p, d }) => h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, `${p.k} · ${METRIC ? `${(d / 1000).toFixed(1)} km` : `${(d / 1609).toFixed(1)} mi`}`))))];
+    const P = this.hooks.places?.list ?? [], V = this.view(), KINDS: [string, string][] = [['any', 'All'], ['coffee', 'Coffee'], ['drinks', 'Drinks'], ['food', 'Food']];
+    const all = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
+    const chips = h('div', { class: 'chips' }, ...KINDS.map(([v, n]) => h('button', { class: v === this.eatKind ? 'on' : '', onclick: () => { this.eatKind = v; this.hooks.focus?.(v === 'any' ? App.FOCUS.eat : [v]); this.refreshPanel(true); } }, n)));
+    if (!all.length) return [chips, h('p', { class: 'quiet' }, 'None on this map yet.')];
+    const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.slice(0, 30) : all.slice(0, 6);
+    return [chips, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'),
+      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, this.byTrail(i)].filter(Boolean).join(' · '))), h('em', {}, this.far(d)))))];
+  }
+  /** On a place opened while a list such as Eat and drink has the map's focus: the way back to that list. */
+  private backTo(): Node | null { const id = this.focusOf, x = id ? (CITY.explore ?? []).find((e) => e.id === id) : null; return x ? h('button', { class: 'back', onclick: () => this.select({ t: 'intent', id: x.id }) }, `‹ ${x.label}`) : null; }
+  private eatKind = 'any';
+  private far(m: number) { return METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.34).toFixed(1)} mi`; }
+  /** The named trail a place is close to, in words, as a rider would want to know; nothing beyond half a mile. Straight-line. */
+  private byTrail(i: number): string | null {
+    const T = this.hooks.trails, p = this.hooks.places?.list[i]; if (!T?.list.length || !p) return null; const had = this.trailBy.get(i); if (had !== undefined) return had;
+    const t = T.near(p.x, -p.north, 800, true), s = t ? (t.d < 60 ? `right by ${T.list[t.i].n}` : `${this.far(Math.max(t.d, 161))} from ${T.list[t.i].n}`) : null; this.trailBy.set(i, s); return s;
+  }
+  private trailBy = new Map<number, string | null>();
+  /** Open a place from a list. The map stays put unless the place is off the screen or under a panel. */
+  private openPlace(i: number) {
+    const p = this.hooks.places?.list[i]; if (!p) return; const v = new THREE.Vector3(p.x, this.en.city.height(p.x, -p.north), -p.north), el = this.en.r.domElement, R = el.getBoundingClientRect(), on = this.view().sees(p.x, -p.north); v.project(this.en.rig.cam);
+    const clear = on && document.elementFromPoint(R.left + ((v.x + 1) / 2) * R.width, R.top + ((1 - v.y) / 2) * R.height) === el;
+    this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, !clear);
+  }
+  /** The place under the pointer on the map, or none: its marker grows and its row in an open list lights up. */
+  pointAt(i: number | null) {
+    const P = this.hooks.places; if (!P || P.lit === i) return; P.light(i); for (const b of this.panel.querySelectorAll<HTMLElement>('[data-p]')) { const on = b.dataset.p === String(i); b.classList.toggle('lit', on); if (on) b.scrollIntoView({ block: 'nearest' }); }
+  }
+  /** And the other way round: a row pointed at, or reached with the keyboard, grows its marker on the map. */
+  private listLinks() {
+    const at = (e: Event) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-p]'); this.pointAt(b ? Number(b.dataset.p) : null); };
+    this.panel.addEventListener('pointerover', at); this.panel.addEventListener('focusin', at); this.panel.addEventListener('pointerleave', () => this.pointAt(null));
   }
 
   /** The trail's height along its main line: an area chart with a hover readout that also marks the spot on the map. */
@@ -304,7 +330,7 @@ export class App {
       h('p', { class: 'quiet' }, st.measured ? 'Trail data © OpenStreetMap contributors. Climb from the USGS LiDAR survey, counted like a GPS app.' : 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];
   }
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] {
-    if (s.t === 'place') return [h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
+    if (s.t === 'place') return [this.backTo(), h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
       s.img ? h('img', { class: 'stopimg', src: s.img[0], alt: s.img[1] || '', loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).remove() }) : null,
       ...(s.text ? s.text.split(/\n\n+/).map((t) => h('p', { class: 'stoptext' }, t)) : []),
       s.next ? h('p', { class: 'prov soft' }, 'On to the next stop: ', s.next) : null,

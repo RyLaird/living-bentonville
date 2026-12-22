@@ -46,16 +46,18 @@ export class Trails {
   private shown(t: Trail) { const l = t.layer ? LAYERS.find((x) => x.overlay === t.layer) : null; return !l || l.on; }
 
   /** The trail nearest to the ground point (x, z) within `tol` metres, among those shown. */
-  pick(x: number, z: number, tol: number): number | null {
+  pick(x: number, z: number, tol: number): number | null { return this.near(x, z, tol)?.i ?? null; }
+  /** The same with its distance in metres; `named` skips trails without a name. */
+  near(x: number, z: number, tol: number, named = false): { i: number; d: number } | null {
     const n = -z, seen = new Set<number>(); let best: number | null = null, bd = tol;
     for (let cx = Math.floor((x - tol) / CELL); cx <= Math.floor((x + tol) / CELL); cx++) for (let cn = Math.floor((n - tol) / CELL); cn <= Math.floor((n + tol) / CELL); cn++) for (const i of this.grid.get(cx * 65536 + cn) ?? []) {
-      if (seen.has(i)) continue; seen.add(i); const t = this.list[i]; if (!this.shown(t)) continue;
+      if (seen.has(i)) continue; seen.add(i); const t = this.list[i]; if (!this.shown(t) || (named && /^Unnamed /.test(t.n))) continue;
       for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) {
         const ax = s[k], an = s[k + 1], dx = s[k + 2] - ax, dn = s[k + 3] - an, L = dx * dx + dn * dn, f = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (n - an) * dn) / L)) : 0, d = Math.hypot(x - ax - f * dx, n - an - f * dn);
         if (d < bd) { bd = d; best = i; }
       }
     }
-    return best;
+    return best == null ? null : { i: best, d: bd };
   }
 
   /** A point on the trail near its middle, as [x, z]. */
