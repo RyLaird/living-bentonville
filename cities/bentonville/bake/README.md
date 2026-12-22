@@ -11,6 +11,7 @@ map reads.
 | `trails_inventory.py` | OpenStreetMap extract | `trails.geojson`, `trail_areas.geojson` | yes (OSM) |
 | `trails_merge.py` | the two files above | `trails_merged.geojson`, `segments.geojson` | yes (OSM). It never reads OZ, and stops if an OZ field appears |
 | `trail_layers.py` | `segments.geojson`, `trails_merged.geojson` | `web/public/city/o/` (the map's trail layers) | yes (OSM). Stops if an OZ field appears |
+| `ride_graph.py` | the extract, `segments.geojson`, `trails_merged.geojson` | `web/public/city/o/ride.json.gz` (what Design my ride finds its way on) | yes (OSM) |
 | `oz_compare.py` | OZ download + the OSM files | `compare.geojson`, `reports/` | **no**: checking only |
 
 All output is in `.geo/bentonville/`, which is not committed.
@@ -38,6 +39,7 @@ To refresh only the trails (seconds, no full bake), then reload the page:
 ```sh
 .geo/venv-world/bin/python cities/bentonville/bake/trails_merge.py
 .geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py web/public/city
+.geo/venv-world/bin/python cities/bentonville/bake/ride_graph.py web/public/city
 ```
 
 The trail layers are under **Trails & nature** in the Layers panel (press L); places are under **Ride** and **Eat and drink**. Their look comes from

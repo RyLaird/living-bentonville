@@ -18,9 +18,11 @@ import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
-import type { Trails } from '../live/trails.ts';
+import type { Profile, Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { Places } from '../live/places.ts';
+import { Planner } from './planner.ts';
+import { RouteLine } from '../live/route.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
 const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY.home).hostname, 'localhost', '127.0.0.1'].includes(location.hostname); } catch { return false; } })();
@@ -39,7 +41,7 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void }) {
-    this.opts = new DisplayOptions(en, this.panel);
+    this.opts = new DisplayOptions(en, this.panel); this.planner = this.makePlanner();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       this.compass,
@@ -98,7 +100,8 @@ export class App {
   tick(now: number) { { const az = Math.round(this.en.rig.pose.az * 2) / 2; if (az !== this.compassAz) { this.compassAz = az; (this.needle.querySelector('.nd') as SVGGElement).setAttribute('transform', `rotate(${-az})`); } } if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
-    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
+    const s = this.sel; if (!s || (!force && this.planning)) return; // the planner keeps its own card current: redrawing it would drop a half-made choice
+    let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
     this.panel.classList.toggle('wide', s.t === 'intent' && s.id === 'weather'); this.panel.classList.toggle('intent', s.t === 'intent'); const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.grip, this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -109,7 +112,7 @@ export class App {
     this.panel.addEventListener('click', (e) => { if (this.panel.classList.contains('peek') && !(e.target as HTMLElement).closest('.x,.grip')) this.peek(false); });
     return b; })();
   private peek(on: boolean) { this.panel.classList.toggle('peek', on); if (on) this.panel.scrollTop = 0; }
-  private xbtn() { return h('button', { class: 'x', 'aria-label': 'Close', onclick: () => this.select(null) }, svg(I.x, 14)); }
+  private xbtn() { return h('button', { class: 'x', 'aria-label': 'Close', onclick: () => { if (this.planning) this.planner.hide(); this.select(null); } }, svg(I.x, 14)); }
   private prov(source: string, t: number, basis: string) { const now = this.clock.now(), a = now - t, hs = this.live.health.get(source); return h('p', { class: 'prov' + (basis !== 'observed' ? ' soft' : '') }, h('b', {}, BASIS[basis] ?? basis), a > -60e3 && a < 400 * 86400e3 ? ` · ${ago(a)} ago` : '', ` · ${this.srcName(source)}`, hs?.state === 'stale' || hs?.state === 'error' ? h('em', {}, ' · source not responding') : ''); }
   private names = new Map<string, string>(); private srcName(id: string) { return this.names.get(id) ?? id; } setNames(l: SourceRecord[]) { for (const r of l) this.names.set(r.id, r.name); }
   private entity(e: Entity): (Node | null)[] {
@@ -131,7 +134,7 @@ export class App {
   // ---- "I want to...": ways in by intent (city.json explore). Each sets the map up and opens a card in the panel.
   private finder = { diff: 'any', len: 'any', sys: '' }; private focusOf: string | null = null;
   /** the kinds of place each intent brings forward */
-  private static FOCUS: Record<string, string[]> = { rent: ['bike-shops'], eat: ['coffee', 'drinks', 'food'] };
+  private static FOCUS: Record<string, string[]> = { rent: ['bike-shops'], eat: ['coffee', 'drinks', 'food'], /* nothing forward: the route is */ ride: ['-'] };
   /** kinds of place kept as they are (not faded) while an intent has the focus: what its card refers to */
   private static CONTEXT: Record<string, string[]> = { rent: ['trailheads'] };
   private setFocus(id: string | null) { this.focusOf = id; this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
@@ -146,6 +149,25 @@ export class App {
     if (!ps.length) return; const xs = ps.map((p) => p.x), ns = ps.map((p) => p.north), x0 = Math.min(...xs), x1 = Math.max(...xs), n0 = Math.min(...ns), n1 = Math.max(...ns);
     this.en.rig.flyTo({ x: (x0 + x1) / 2, z: -(n0 + n1) / 2, dist: Math.min(14000, Math.max(1600, Math.max(x1 - x0, n1 - n0) * 1.5)), tilt: 45 });
   }
+  /** Design my ride: a day of rides and stops, with its route on the map. */
+  readonly planner: Planner; private makePlanner() { return new Planner({
+    places: () => this.hooks.places?.list ?? [], poi: () => this.poi, days: () => ((this.live.env.get('forecast')?.value as any)?.days ?? []).filter((d: any) => typeof d.t === 'number'),
+    route: new RouteLine(this.en.scene, (x, z) => this.en.city.height(x, z)), height: (x, n) => this.en.city.height(x, -n), say: (s) => this.say(s), fold: (on) => { if (COMPACT.matches) this.peek(on); },
+    chart: (line) => { let D = 0; for (let k = 0; k + 3 < line.length; k += 2) D += Math.hypot(line[k + 2] - line[k], line[k + 3] - line[k + 1]); return this.profileChart(this.hooks.trails?.along(line, Math.max(10, D / 1000)), 'Height along the ride'); },
+    fly: this.hooks.ride ? (name, line, up, down) => this.hooks.ride!.startRoute(name, line, up, down) : undefined,
+    // the route in the part of the screen the cards leave free, north up
+    fit: (line) => {
+      let x0 = Infinity, x1 = -Infinity, n0 = Infinity, n1 = -Infinity; for (let k = 0; k + 1 < line.length; k += 2) { x0 = Math.min(x0, line[k]); x1 = Math.max(x1, line[k]); n0 = Math.min(n0, line[k + 1]); n1 = Math.max(n1, line[k + 1]); }
+      const W = innerWidth, H = innerHeight, C = COMPACT.matches, [l, r, t, b] = C && H > W ? [20, W - 20, 120, H * 0.38 - 20] : [C ? 20 : 250, W - (C ? 390 : 350), 50, H - 50], tilt = 60, up = Math.sin((tilt * Math.PI) / 180), lens = 2 * Math.tan((this.en.rig.cam.fov * Math.PI) / 360);
+      const mpp = Math.max((x1 - x0) / Math.max(80, r - l), ((n1 - n0) * up) / Math.max(80, b - t)) * 1.12, dist = Math.min(90000, Math.max(1200, (mpp * H) / lens)), m = (dist * lens) / H;
+      this.en.rig.flyTo({ x: (x0 + x1) / 2 - ((l + r) / 2 - W / 2) * m, z: -(n0 + n1) / 2 - (((t + b) / 2 - H / 2) * m) / up, dist, az: 0, tilt });
+    },
+  }); }
+  private get planning() { return this.sel?.t === 'intent' && this.sel.id === 'ride' && !(CITY.explore ?? []).find((e) => e.id === 'ride')?.later; }
+  /** A tap on the map while the planner waits for a starting point. */
+  tapped(x: number, z: number) { return this.planning && this.planner.tapped(x, -z); }
+  /** Open the ride a shared link carries, if there is one. */
+  openShared() { if (!(CITY.explore ?? []).some((e) => e.id === 'ride' && !e.later) || !this.planner.fromLink(location.search)) return false; this.go('ride'); return true; }
   renderExplore() {
     const list = CITY.explore ?? []; if (!list.length || document.querySelector('.explore')) return;
     // on a phone the list folds into one button, opens on a tap and folds again once something is picked or the map is touched
@@ -161,7 +183,7 @@ export class App {
     const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
     if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
     if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
-    this.select({ t: 'intent', id });
+    this.select({ t: 'intent', id }); if (this.planning) this.planner.open();
     if (!x.later && App.FOCUS[id]) { this.setFocus(id); if (id === 'rent') this.fit((this.hooks.places?.list ?? []).filter((p) => p.layer === 'bike-shops')); }
   }
   private intent(id: string): (Node | null)[] {
@@ -171,6 +193,7 @@ export class App {
     if (id === 'trails') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.finderCard()];
     if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
     if (id === 'rent') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.rentCard()];
+    if (id === 'ride') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), this.planner.el];
     if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { onclick: () => this.en.rig.flyTo(p) }, n)))];
     return [h('h2', {}, title)];
   }
@@ -244,14 +267,14 @@ export class App {
   }
 
   /** The trail's height along its main line: an area chart with a hover readout that also marks the spot on the map. */
-  private profileChart(id: number): Node | null {
-    const T = this.hooks.trails, P = T?.profile(id); if (!T || !P) return null;
+  private profileChart(P: Profile | null | undefined, along = 'Height along the trail'): Node | null {
+    const T = this.hooks.trails; if (!T || !P) return null;
     const NS = 'http://www.w3.org/2000/svg', W = 300, H = 92, L = 4, R = 4, TOP = 8, B = 18, D = P.d[P.d.length - 1];
     let lo = Math.min(...P.y), hi = Math.max(...P.y); const pad = Math.max(4, (hi - lo) * 0.12); if (hi - lo < 12) { const m = (hi + lo) / 2; lo = m - 6; hi = m + 6; }
     const X = (d: number) => L + ((W - L - R) * d) / D, Y = (y: number) => TOP + (H - TOP - B) * (1 - (y - (lo - pad)) / (hi + pad - (lo - pad)));
     const el = (tag: string, at: Record<string, string | number>) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, String(v)); return e; };
     const line = P.d.map((d, k) => `${k ? 'L' : 'M'}${X(d).toFixed(1)},${Y(P.y[k]).toFixed(1)}`).join('');
-    const sv = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'prof', role: 'img', 'aria-label': `Height along the trail: from ${height(P.y[0])} to ${height(P.y[P.y.length - 1])}, highest ${height(Math.max(...P.y))}, lowest ${height(Math.min(...P.y))}` });
+    const sv = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'prof', role: 'img', 'aria-label': `${along}: from ${height(P.y[0])} to ${height(P.y[P.y.length - 1])}, highest ${height(Math.max(...P.y))}, lowest ${height(Math.min(...P.y))}` });
     const base = H - B;
     sv.append(el('line', { x1: L, x2: W - R, y1: base, y2: base, class: 'ax' }), el('path', { d: `${line}L${X(D)},${base}L${X(0)},${base}Z`, class: 'ar' }), el('path', { d: line, class: 'ln' }));
     const tx = (x: number, y: number, s: string, anchor = 'start') => { const t = el('text', { x, y, 'text-anchor': anchor }); t.textContent = s; return t; };
@@ -269,7 +292,7 @@ export class App {
     sv.addEventListener('pointermove', at);
     sv.addEventListener('click', (e) => { const k = kAt(e as PointerEvent); pin = k; T.mark([P.x[k], P.n[k]]); this.en.rig.flyTo({ x: P.x[k], z: -P.n[k], dist: Math.min(this.en.rig.goal.dist, 900) }); });
     sv.addEventListener('pointerleave', () => { for (const a of [cross, pt]) a.setAttribute('visibility', 'hidden'); read.textContent = idle; T.mark(pin == null ? null : [P.x[pin], P.n[pin]]); });
-    return h('div', { class: 'profbox' }, h('p', { class: 'prof-cap' }, h('span', {}, 'Height along the trail'), h('span', {}, `${height(Math.min(...P.y))} to ${height(Math.max(...P.y))}`)), sv, read);
+    return h('div', { class: 'profbox' }, h('p', { class: 'prof-cap' }, h('span', {}, along), h('span', {}, `${height(Math.min(...P.y))} to ${height(Math.max(...P.y))}`)), sv, read);
   }
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
   private trail(id: number): (Node | null)[] {
@@ -281,7 +304,7 @@ export class App {
     return [h('p', { class: 'kick' }, t.sys || KIND[t.kind] || 'Trail'), h('h2', {}, t.n),
       h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFF[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
         this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', t.oneway ? 'Yes, ride it one way' : null)].filter(Boolean) as Node[])),
-      this.profileChart(id),
+      this.profileChart(T.profile(id)),
       this.hooks.ride ? h('div', { class: 'acts' }, h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail')) : null,
       t.osm ? h('p', {}, h('a', { href: `https://www.openstreetmap.org/way/${t.osm}`, target: '_blank', rel: 'noopener' }, 'This trail on OpenStreetMap')) : null,
       h('p', { class: 'quiet' }, st.measured ? 'Trail data © OpenStreetMap contributors. Climb from the USGS LiDAR survey, counted like a GPS app.' : 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];

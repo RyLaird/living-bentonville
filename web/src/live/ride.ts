@@ -15,15 +15,24 @@ interface Rig { follow: (() => THREE.Vector3 | null) | null; startFollow(fn: () 
 const PACE = 3.5;
 const SPEEDS = [1, 3, 8];
 
+/** something to ride: a trail's main line, or a planned route */
+interface Way { name: string; line: number[]; up?: number; down?: number; /** a route is ridden the way it was planned, and is long: no Reverse, faster speeds */ route?: boolean }
+const FAST = [3, 8, 20];
+
 export class TrailRide {
-  active = false; private rev = false; private paused = false; private speed = 3; private path: Pt[] = []; private s = 0; private trail = -1; private name = '';
+  active = false; private rev = false; private paused = false; private speed = 3; private path: Pt[] = []; private s = 0; private way: Way | null = null; private name = '';
   private marker: THREE.Group | null = null; private wheels: THREE.Object3D[] = []; private hd = 0; private lean = 0; private bar: HTMLElement | null = null; private barT = 0; private climbAt: number[] = [];
   constructor(private scene: THREE.Scene, private rig: Rig, private height: (x: number, z: number) => number, private trails: Trails) {}
 
   /** Ride trail i from its start (or from its end, reversed). */
   start(i: number, reverse = false) {
-    const t = this.trails.list[i]; if (!t?.lines.length) return; this.stop(false);
-    const line = t.lines.reduce((a, b) => (b.length > a.length ? b : a)), P: Pt[] = []; let s = 0;
+    const t = this.trails.list[i]; if (t?.lines.length) this.run({ name: t.n, line: t.lines.reduce((a, b) => (b.length > a.length ? b : a)), up: t.up, down: t.down }, reverse);
+  }
+  /** Ride a planned route from its start. */
+  startRoute(name: string, line: number[], up: number, down: number) { this.run({ name, line, up, down, route: true }); }
+
+  private run(w: Way, reverse = false) {
+    this.stop(false); const line = w.line, P: Pt[] = []; let s = 0;
     const raw: [number, number][] = []; for (let k = 0; k + 1 < line.length; k += 2) raw.push([line[k], line[k + 1]]); if (reverse) raw.reverse();
     // every 5 m along the line, with the ground's height
     for (let k = 0; k + 1 < raw.length; k++) { const [x0, n0] = raw[k], [x1, n1] = raw[k + 1], L = Math.hypot(x1 - x0, n1 - n0), m = Math.max(1, Math.ceil(L / 5));
@@ -31,8 +40,8 @@ export class TrailRide {
     if (P.length < 2) return;
     this.climbAt = [0]; for (let k = 1; k < P.length; k++) this.climbAt.push(this.climbAt[k - 1] + Math.max(0, P[k].y - P[k - 1].y));
     // when the trail's climb was measured at bake (LiDAR), the bar's running figure is scaled to end on it
-    const want = reverse ? t.down : t.up, got = this.climbAt[P.length - 1]; if (typeof want === 'number' && got > 0) this.climbAt = this.climbAt.map((c) => (c * want) / got);
-    this.path = P; this.s = 0; this.trail = i; this.rev = reverse; this.name = t.n; this.active = true; this.paused = false;
+    const want = reverse ? w.down : w.up, got = this.climbAt[P.length - 1]; if (typeof want === 'number' && got > 0) this.climbAt = this.climbAt.map((c) => (c * want) / got);
+    this.path = P; this.s = 0; if (this.way?.route !== w.route) this.speed = w.route ? 8 : 3; this.way = w; this.rev = reverse; this.name = w.name; this.active = true; this.paused = false;
     this.marker = this.rider(); this.scene.add(this.marker); this.hd = this.heading(0); this.follow(); this.drawBar(true);
   }
 
@@ -113,8 +122,8 @@ export class TrailRide {
       const prof = document.createElement('canvas'); prof.className = 'prof'; prof.width = 200; prof.height = 34;
       const play = done ? btn('Ride again', () => { this.s = 0; this.paused = false; this.follow(); this.drawBar(true); })
         : this.paused ? btn('Resume', () => { this.paused = false; this.follow(); this.drawBar(true); }) : btn('Pause', () => { this.paused = true; this.drawBar(true); });
-      const speeds = document.createElement('span'); speeds.className = 'speeds'; for (const v of SPEEDS) speeds.append(btn(`${v}×`, () => { this.speed = v; this.drawBar(true); }, v === this.speed));
-      this.bar.replaceChildren(tt, prof, play, speeds, btn('Reverse', () => this.start(this.trail, !this.rev)), btn('End', () => this.stop()));
+      const speeds = document.createElement('span'); speeds.className = 'speeds'; for (const v of this.way?.route ? FAST : SPEEDS) speeds.append(btn(`${v}×`, () => { this.speed = v; this.drawBar(true); }, v === this.speed));
+      this.bar.replaceChildren(tt, prof, play, speeds, ...(this.way?.route ? [] : [btn('Reverse', () => this.run(this.way!, !this.rev))]), btn('End', () => this.stop()));
     }
     const info = this.bar.querySelector('.info'); if (info) info.textContent = done ? `${this.dist(end)} · ${fmtHeight(this.climbAt[P.length - 1])} of climb` : `${this.dist(this.s)} of ${this.dist(end)} · ${fmtHeight(this.climbAt[k])} up · ${mins} min left`;
     const cv = this.bar.querySelector('canvas.prof') as HTMLCanvasElement | null; if (!cv) return; const g = cv.getContext('2d')!, W = cv.width, H = cv.height;

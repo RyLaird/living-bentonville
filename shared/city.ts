@@ -131,10 +131,17 @@ export interface City {
   layers?: { hide?: string[]; on?: string[]; off?: string[]; groups?: Record<string, string>; views?: Record<string, string> };
   /**
    * "I want to...": ways in by intent, shown as a list on the map. Each id is one the engine knows (weather: a riding
-   * weather outlook; trails: find a trail; eat: eat and drink; see: see the city's places; rent: rent a bike); `later`
+   * weather outlook; trails: find a trail; eat: eat and drink; see: see the city's places; rent: rent a bike;
+   * ride: design my ride, which needs a baked ride network, /city/o/ride.json); `later`
    * shows it, not yet open.
    */
   explore?: { id: string; label: string; later?: boolean }[];
+  /**
+   * Design my ride. `start`: where a plan starts, a name from `places`. `art`: names from `places` offered as art stops, beside
+   * the map's museums. `plans`: ready-made days, each a list of steps: "coffee", "food", "pizza", "beer", "art", or "ride:8" (a
+   * ride of 8 miles, or kilometres in a metric city).
+   */
+  planner?: { start?: string; art?: string[]; plans?: { name: string; steps: string[] }[] };
   /** live feeds this city does not run, as adapter ids or patterns (as DISABLE_ADAPTERS in .env, which still adds to these) */
   feeds?: { off?: string[] };
 }
@@ -192,6 +199,8 @@ export function check(c: any, id: string): City {
   const strs = (v: unknown) => v === undefined || (Array.isArray(v) && v.every((s) => typeof s === 'string'));
   const L = c.layers;
   if (L !== undefined && (typeof L !== 'object' || !strs(L.hide) || !strs(L.on) || !strs(L.off))) bad('"layers" holds lists of layer ids: "hide", "on", "off"');
+  const pl = c.planner, spots = new Set((c.places ?? []).map((q: any) => q?.[0]));
+  if (pl !== undefined && (typeof pl !== 'object' || !strs(pl.art) || [pl.start, ...(pl.art ?? [])].some((n) => n !== undefined && !spots.has(n)) || (pl.plans ?? []).some((q: any) => typeof q?.name !== 'string' || !q.steps?.length || !strs(q.steps) || q.steps.some((s: string) => !/^(coffee|food|pizza|beer|art|ride:\d+(\.\d+)?)$/.test(s))))) bad('"planner": "start" and "art" are names from "places"; "plans" have a name and steps such as "coffee" or "ride:8"');
   if (c.feeds !== undefined && !strs(c.feeds?.off)) bad('"feeds.off" is a list of adapter ids');
   return c as City;
 }

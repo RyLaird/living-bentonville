@@ -9,6 +9,8 @@ import { LAYERS } from './layers.ts';
  * on can be picked. The selected trail is drawn again, brighter and wider, over the rest. Quiet in a city without trails.
  */
 export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][]; /** climb and descent in metres measured at bake (from LiDAR), when the city has them */ up?: number; down?: number }
+/** distance from the start, ground height, and the map point */
+export interface Profile { d: number[]; y: number[]; x: number[]; n: number[] }
 export interface TrailStats { climb: number; descent: number }
 
 const CELL = 100;
@@ -61,17 +63,16 @@ export class Trails {
 
   /** Height along the trail's longest line every 10 m (a branching trail shows its main line): distance from its start,
    *  ground height, and the map point. */
-  profile(i: number): { d: number[]; y: number[]; x: number[]; n: number[] } | null {
-    const have = this.prof.get(i); if (have !== undefined) return have;
-    const t = this.list[i]; let out: { d: number[]; y: number[]; x: number[]; n: number[] } | null = null;
-    if (t?.lines.length) {
-      const s = t.lines.reduce((a, b) => (b.length > a.length ? b : a)), d: number[] = [], y: number[] = [], x: number[] = [], n: number[] = []; let D = 0;
-      for (let k = 0; k + 3 < s.length; k += 2) { const L = Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]), m = Math.max(1, Math.ceil(L / 10)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const px = s[k] + ((s[k + 2] - s[k]) * j) / m, pn = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m; d.push(D + (L * j) / m); y.push(this.height(px, -pn)); x.push(px); n.push(pn); } D += L; }
-      if (d.length > 2 && D > 50) out = { d, y, x, n };
-    }
-    this.prof.set(i, out); return out;
+  profile(i: number): Profile | null {
+    const have = this.prof.get(i); if (have !== undefined) return have; const t = this.list[i], out = t?.lines.length ? this.along(t.lines.reduce((a, b) => (b.length > a.length ? b : a))) : null; this.prof.set(i, out); return out;
   }
-  private prof = new Map<number, { d: number[]; y: number[]; x: number[]; n: number[] } | null>();
+  /** The same along any line (x, north, x, north...), a point every `step` metres. */
+  along(s: number[], step = 10): Profile | null {
+    const d: number[] = [], y: number[] = [], x: number[] = [], n: number[] = []; let D = 0;
+    for (let k = 0; k + 3 < s.length; k += 2) { const L = Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]), m = Math.max(1, Math.ceil(L / step)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const px = s[k] + ((s[k + 2] - s[k]) * j) / m, pn = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m; d.push(D + (L * j) / m); y.push(this.height(px, -pn)); x.push(px); n.push(pn); } D += L; }
+    return d.length > 2 && D > 50 ? { d, y, x, n } : null;
+  }
+  private prof = new Map<number, Profile | null>();
 
   /** A dot on the map at a point of the selected trail (the profile's hover), or none. */
   mark(p: [number, number] | null) {
