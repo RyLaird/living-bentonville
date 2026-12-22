@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 
 /**
- * Small arrowheads along trails ridden one way, in the trail's own colour. They keep one size on screen and are spaced by
- * what the eye can take: each line has one at its middle, then more between as the camera comes closer, so none jump about
+ * Small arrowheads along trails ridden one way, in the trail's own colour. They are sized in screen pixels, a
+ * little smaller and further apart as the camera pulls back: each line has one at its middle, then more between as the camera comes closer, so none jump about
  * while zooming. From far off there are none. All of them are one draw call.
  */
 export interface ArrowPath { /** the trail it belongs to */ id: number; /** x, n, x, n ... in the direction ridden */ line: number[] }
 /** How a trail's arrows look now: its colour, and how clearly they show (0 hidden); up lifts them with a raised line. */
 export interface ArrowLook { color: THREE.Color; edge: THREE.Color; alpha: number; up?: (y: number) => number }
 
-/** metres between arrows at the closest zoom, and the pixels an arrow needs of the line around it */
-const CLOSEST = 25, ROOM = 95, SIZE = 16;
+/** metres between arrows at the closest zoom; then, close up and zoomed out, the pixels of line around each arrow and its size in pixels */
+const CLOSEST = 25, ROOM = [100, 135], SIZE = [13, 9];
 
 export class Arrows {
   private mesh: THREE.Mesh | null = null; private ids: number[] = []; private y0: number[] = [];
@@ -33,13 +33,13 @@ export class Arrows {
     const n = this.ids.length, inst = (a: number[] | Float32Array, k: number) => new THREE.InstancedBufferAttribute(new Float32Array(a), k), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
     g.setAttribute('at', inst(pos, 3)).setAttribute('dir', inst(dir, 3)).setAttribute('gap', inst(gap, 1)).setAttribute('core', inst(new Float32Array(n * 4), 4)).setAttribute('edge', inst(new Float32Array(n * 3), 3));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { view: { value: new THREE.Vector2(1, 1) }, room: { value: ROOM }, size: { value: SIZE } },
-      vertexShader: `attribute vec3 at, dir, edge; attribute float gap; attribute vec4 core; uniform vec2 view; uniform float room, size; varying vec2 q; varying vec4 c; varying vec3 e;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { view: { value: new THREE.Vector2(1, 1) }, room: { value: new THREE.Vector2(...ROOM) }, size: { value: new THREE.Vector2(...SIZE) } },
+      vertexShader: `attribute vec3 at, dir, edge; attribute float gap; attribute vec4 core; uniform vec2 view; uniform vec2 room, size; varying vec2 q; varying vec4 c; varying vec3 e;
         void main(){ vec4 p = projectionMatrix * modelViewMatrix * vec4(at, 1.0), f = projectionMatrix * modelViewMatrix * vec4(at + dir, 1.0);
-          float px = 0.5 * view.y * projectionMatrix[1][1] / max(p.w, 0.001), show = smoothstep(room * 0.8, room, gap * px) * smoothstep(0.14, 0.24, px); // none in the wide view, where a trail is a hairline
+          float px = 0.5 * view.y * projectionMatrix[1][1] / max(p.w, 0.001), far = 1.0 - smoothstep(0.3, 1.5, px), need = mix(room.x, room.y, far), show = smoothstep(need * 0.8, need, gap * px) * smoothstep(0.14, 0.24, px); // none in the wide view, where a trail is a hairline
          
           vec2 d = (f.xy / f.w - p.xy / p.w) * view; float l = length(d); d = l > 1e-6 ? d / l : vec2(0.0, 1.0);
-          q = position.xy; c = vec4(core.rgb, core.a * show); e = edge; vec2 o = (d * q.y + vec2(d.y, -d.x) * q.x) * size * 0.5;
+          q = position.xy; c = vec4(core.rgb, core.a * show); e = edge; vec2 o = (d * q.y + vec2(d.y, -d.x) * q.x) * mix(size.x, size.y, far) * 0.5;
           gl_Position = p.w <= 0.0 || c.a < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : p + vec4(o * 2.0 / view * p.w, 0.0, 0.0); }`,
       // an arrowhead with a notched tail, with an even edge around it
       fragmentShader: `varying vec2 q; varying vec4 c; varying vec3 e;

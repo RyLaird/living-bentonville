@@ -17,6 +17,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] Hover and selection: the trail lifts off the ground in its own colour, the rest fade, the label adds difficulty and length
       (`web/src/live/raised.ts`; compare looks with `?lift=wall`, `ribbon` or `off`)
 - [x] Select several trails (Shift-click, Cmd-click or Add trails on the card): total length and climb, each listed
+- [x] "3 trails selected" with a clear button, in the status line's place, so a selection is not forgotten while panning
 - [x] Compared Deep earth and Warm clay (Dec 22): staying with Ozark earth, since easy trails get lost in both (`trail_style.json`; try
       colours without a bake with `?colors=`)
 - [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
