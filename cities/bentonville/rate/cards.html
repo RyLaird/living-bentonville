@@ -28,6 +28,8 @@ header{display:flex;align-items:center;gap:6px}
 .card.go{transition:transform .26s ease-in}.card.back{transition:transform .2s ease-out}
 .map{position:relative;flex:1 1 60px;min-height:60px;max-height:320px;background:#e6dfca;overflow:hidden}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .zoom{position:absolute;left:10px;bottom:10px;display:flex;border-radius:99px;background:var(--bark);color:var(--paper)}.zoom button{width:38px;height:34px;font-size:19px;line-height:1}.zoom button:disabled{opacity:.35}
+.map text{font-family:UI,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#f4efe1;stroke-linejoin:round;fill:#5b4f43}
 .map a{position:absolute;right:10px;bottom:10px;padding:7px 12px;border-radius:99px;background:var(--bark);color:var(--paper);font-size:13px;text-decoration:none}
 .stamp{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:8px 18px;border-radius:99px;font-weight:650;font-size:17px;color:var(--paper);opacity:0;pointer-events:none;white-space:nowrap}
 .about{padding:14px 18px 16px;overflow:hidden}
@@ -38,6 +40,7 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 .chip[aria-pressed=true]{background:var(--ride);color:var(--paper);box-shadow:none}
 .chip.road[aria-pressed=true]{background:var(--brick)}
 .from{margin:12px 0 7px;padding-top:11px;border-top:1px solid var(--rule);font-size:13px;color:var(--soft)}
+.twice{margin:0 0 12px;padding:10px 12px 12px;border-radius:12px;background:#e9c98c66;font-size:14px}.twice p{margin:0 0 8px}
 .more{display:flex;gap:14px;align-items:center;margin-top:12px}
 .more input{flex:1;min-width:0;padding:7px 0;border-bottom:1px solid #2a211b40;border-radius:0;font-size:16px;user-select:text;-webkit-user-select:text}
 .more input::placeholder{color:#6d6052}
@@ -78,8 +81,12 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 const $ = (s, r = document) => r.querySelector(s), KEY = location.hash.slice(1), SVG = 'http://www.w3.org/2000/svg';
 const CHIPS = [['coffee', 'Great coffee', ['coffee', 'food']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
 const GO = { yes: ['Good stop', '#3b4d31', 1, 0], no: ['Rule out', '#a4452c', -1, 0], favorite: ['Favorite', '#7a5a1c', 0, -1], skip: ['Not sure', '#4d5a60', 0, 1] };
-let all = [], view = 900, kind = 'coffee', queue = [], cur = null, past = [], busy = false, listing = false;
-const maps = new Map();
+/** half the width of the small map in metres, closest first */
+const VIEWS = [300, 800, 2500];
+let all = [], zoom = 0, kind = 'coffee', queue = [], cur = null, past = [], busy = false, listing = false;
+const maps = new Map(), byId = (id) => all.find((p) => p.id === id);
+// places passed over with Not sure, kept in this browser so they do not come round again until asked for
+const unsure = new Set(JSON.parse(localStorage.getItem('unsure') || '[]')), keepUnsure = () => localStorage.setItem('unsure', JSON.stringify([...unsure]));
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const say = (t = '', bad = false) => { $('#say').textContent = t; $('#say').className = bad ? 'bad' : ''; };
@@ -87,36 +94,74 @@ async function call(path, body) {
   let r; try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-key': KEY, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); } catch { throw new Error('Can’t reach your computer. Check that npm run rate is still running.'); }
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'That didn’t work.'); return d;
 }
-const mapOf = (p) => { if (!maps.has(p.id)) { const m = call('/map?id=' + encodeURIComponent(p.id)); m.catch(() => maps.delete(p.id)); maps.set(p.id, m); } return maps.get(p.id); };
+const mapOf = (p, view) => { const k = p.id + view; if (!maps.has(k)) { const m = call(`/map?id=${encodeURIComponent(p.id)}&view=${view}`); m.catch(() => maps.delete(k)); maps.set(k, m); } return maps.get(k); };
 const miles = (m) => (m < 160 ? `${Math.round(m * 3.281 / 50) * 50 || 50} ft` : `${(m / 1609.34).toFixed(1)} mi`);
-const todo = () => all.filter((p) => p.layer === kind && !p.rating.pick && !p.rating.retire);
+const settled = (p) => p.rating.pick || p.rating.retire;
+/** places that look like this one and have not been sorted out */
+const twinsOf = (p) => p.twins.map(byId).filter((q) => q && !q.rating.retire && !p.rating.apart?.includes(q.id) && !q.rating.apart?.includes(p.id));
+/** what is left to rate: one card for a place listed twice */
+function todo(k = kind) {
+  const out = [], shown = new Set();
+  for (const p of all) { if (p.layer !== k || settled(p) || unsure.has(p.id) || shown.has(p.id)) continue; const t = twinsOf(p); if (t.some((q) => settled(q) || unsure.has(q.id))) continue; out.push(p); for (const q of t) shown.add(q.id); }
+  return out;
+}
 
 function drawMap(box, p) {
-  const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', `${-view} ${-view} ${2 * view} ${2 * view}`); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); s.setAttribute('aria-hidden', 'true'); box.prepend(s);
-  const add = (tag, a) => { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); s.append(e); };
-  mapOf(p).then((m) => {
-    const path = (ls) => ls.map((l) => { let d = ''; for (let i = 0; i < l.length; i += 2) d += (i ? 'L' : 'M') + l[i] + ' ' + -l[i + 1]; return d; }).join('');
-    for (const [ls, stroke, w] of [[m.roads, '#fffaf0', 44], [m.roads, '#b9a98c', 26], [m.paved, '#8a7fa8', 11], [m.dirt, '#a4452c', 13]]) add('path', { d: path(ls), fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    add('circle', { r: 46, fill: '#2a211b', stroke: '#f4efe1', 'stroke-width': 14 });
+  const s = document.createElementNS(SVG, 'svg'), view = VIEWS[zoom]; $('svg', box)?.remove(); s.setAttribute('aria-hidden', 'true'); box.prepend(s);
+  const add = (tag, a, text) => { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; s.append(e); };
+  mapOf(p, view).then((m) => {
+    // drawn in screen pixels, so lines and words keep their size at every zoom
+    const W = box.clientWidth, H = box.clientHeight, f = W / 2 / view; s.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`);
+    const path = (ls) => ls.map(({ l }) => { let d = ''; for (let i = 0; i < l.length; i += 2) d += (i ? 'L' : 'M') + (l[i] * f).toFixed(1) + ' ' + (-l[i + 1] * f).toFixed(1); return d; }).join('');
+    const line = (ls, stroke, w) => add('path', { d: path(ls), fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const near = zoom === 0, small = m.streets.filter((r) => r.c >= 4), big = m.streets.filter((r) => r.c < 4), pave = m.trails.filter((t) => !t.dirt), dirt = m.trails.filter((t) => t.dirt);
+    line(small, '#cbbfa4', near ? 8 : 3); line(small, '#fffdf6', near ? 6 : 1.8); line(big, '#a8906a', near ? 13 : 6); line(big, '#ffe2a6', near ? 10 : 4);
+    line(pave, '#8a7fa8', near ? 3.5 : 2.2); line(dirt, '#a4452c', near ? 3.5 : 2.2);
+    // words, the most useful first; one that would touch another is left out
+    const taken = [[-15, -15, 15, 15], [W / 2 - 108, H / 2 - 48, W / 2, H / 2], [-W / 2, H / 2 - 50, -W / 2 + 92, H / 2]];
+    const word = (t, x, y, size, turn = 0, fill) => {
+      const w = t.length * size * 0.54 + 6, h = size + 4, c = Math.abs(Math.cos(turn)), n = Math.abs(Math.sin(turn)), bw = (w * c + h * n) / 2, bh = (w * n + h * c) / 2, r = [x - bw, y - bh, x + bw, y + bh];
+      if (r[0] < -W / 2 || r[2] > W / 2 || r[1] < -H / 2 || r[3] > H / 2 || taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
+      taken.push(r); add('text', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(turn * 180 / Math.PI).toFixed(1)})`, 'font-size': size, 'stroke-width': 3.5, ...(fill ? { style: `fill:${fill}` } : {}) }, t); return true;
+    };
+    const along = (ls, size, fill) => { const done = new Set(), spots = []; for (const { n, l } of ls) if (n) for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2 * f, y = -(l[i + 1] + l[i + 3]) / 2 * f, dx = (l[i + 2] - l[i]) * f, dy = -(l[i + 3] - l[i + 1]) * f; let turn = Math.atan2(dy, dx); if (turn > Math.PI / 2) turn -= Math.PI; if (turn < -Math.PI / 2) turn += Math.PI; spots.push({ n, x, y, turn, d: Math.hypot(x, y) - Math.min(90, Math.hypot(dx, dy)) }); } for (const q of spots.sort((a, b) => a.d - b.d)) if (!done.has(q.n) && word(q.n, q.x, q.y, size, q.turn, fill)) done.add(q.n); };
+    along(big, 11.5); if (near) along(small, 11); along(dirt.filter((t) => t.n.length > 2), 11, '#8c3520'); if (near) for (const q of m.places) { const x = q.x * f, y = -q.north * f; if (word(q.n, x, y - 11, 10.5, 0, '#3b4d31')) add('circle', { cx: x, cy: y, r: 3, fill: '#3b4d31' }); }
+    add('circle', { r: 9, fill: '#2a211b', stroke: '#f4efe1', 'stroke-width': 3 });
   }).catch(() => {});
 }
 
 function build(p) {
   const c = el('article', 'card'), map = el('div', 'map'), about = el('div', 'about'), chips = el('div', 'chips'), facts = el('div', 'chips'), g = p.guess, r = p.rating;
-  const look = el('a', '', 'Look it up'); look.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.n} ${p.lat},${p.lon}`); look.target = '_blank'; look.rel = 'noreferrer'; look.draggable = false; map.append(look, el('div', 'stamp'));
-  drawMap(map, p);
+  const look = el('a', '', 'Look it up'); look.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.search); look.target = '_blank'; look.rel = 'noreferrer'; look.draggable = false; map.append(look, el('div', 'stamp'));
+  const z = el('div', 'zoom'), out = el('button', '', '−'), into = el('button', '', '+'); out.setAttribute('aria-label', 'Zoom out'); into.setAttribute('aria-label', 'Zoom in');
+  const at = () => { out.disabled = zoom === VIEWS.length - 1; into.disabled = zoom === 0; }; out.onclick = () => { zoom++; at(); drawMap(map, p); }; into.onclick = () => { zoom--; at(); drawMap(map, p); }; at(); z.append(out, into); map.append(z);
+  // once the card is on the page and has a size
+  requestAnimationFrame(() => drawMap(map, p));
   const chip = (box, k, text, on, cls = '') => { const b = el('button', 'chip ' + cls, text); b.dataset.k = k; b.setAttribute('aria-pressed', !!on); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); box.append(b); };
   for (const [k, text, kinds] of CHIPS) if (!kinds || kinds.includes(p.layer)) chip(chips, k, text, r[k]);
   chip(facts, 'singletrack', 'Singletrack close by', r.singletrack ?? g.singletrack); chip(facts, 'road', 'Busy road to cross', r.road ?? g.road, 'road');
   const more = el('div', 'more'), note = el('input'), shut = el('button', 'shut', 'It’s closed'); note.placeholder = 'Known for… (shown on the map)'; note.maxLength = 200; note.value = r.note ?? ''; note.setAttribute('aria-label', 'What it is known for, shown on the map'); shut.onclick = () => leave('closed'); more.append(note, shut);
   const where = [p.k, p.addr, `${miles(p.square)} from the square`, p.branches > 1 ? `one of ${p.branches} here` : ''].filter(Boolean).join(' · ');
   about.append(el('h1', '', p.n), el('div', 'sub', where), chips, el('div', 'from', g.dirt == null ? 'Guessed from the map' : `Guessed from the map: singletrack is ${miles(g.dirt)} away. Tap to fix.`), facts, more);
+  const t = twinsOf(p);
+  if (t.length) {
+    const box = el('div', 'twice'), row = el('div', 'chips'), same = [p, ...t]; box.append(el('p', '', 'Looks like one place listed twice. Which one is right?'), row);
+    const one = (id, text) => { const b = el('button', 'chip', text); b.dataset.one = id; b.setAttribute('aria-pressed', id === p.id); b.onclick = () => { for (const q of row.children) q.setAttribute('aria-pressed', q === b); }; row.append(b); };
+    for (const q of same) one(q.id, same.some((o) => o !== q && o.n === q.n) ? `${q.n} (${q.addr || q.k})` : q.n); one('', 'Different places');
+    chips.before(box);
+  }
   c.append(map, about); return c;
 }
 /** what the card says now, as a rating */
 function answer(card, p, pick) {
-  const r = { pick }; for (const b of card.querySelectorAll('.chip')) { const on = b.getAttribute('aria-pressed') === 'true', k = b.dataset.k; if (on) r[k] = true; else if (k === 'singletrack' ? p.guess.singletrack != null || p.rating[k] != null : k === 'road' && (p.guess.road != null || p.rating[k] != null)) r[k] = false; }
-  const n = $('input', card).value.trim(); if (n) r.note = n; return r;
+  const r = { pick }; for (const b of card.querySelectorAll('.chip[data-k]')) { const on = b.getAttribute('aria-pressed') === 'true', k = b.dataset.k; if (on) r[k] = true; else if (k === 'singletrack' ? p.guess.singletrack != null || p.rating[k] != null : k === 'road' && (p.guess.road != null || p.rating[k] != null)) r[k] = false; }
+  const n = $('input', card).value.trim(); if (n) r.note = n; if (p.rating.apart) r.apart = p.rating.apart; return r;
+}
+/** everything one answer saves: the rating, on the listing chosen as right, and the other listings hidden or told apart */
+function changes(card, p, r) {
+  const one = $('[data-one][aria-pressed=true]', card)?.dataset.one, t = twinsOf(p); if (one === undefined || !t.length) return [{ id: p.id, rating: r }];
+  if (!one) return [{ id: p.id, rating: { ...r, apart: [...(r.apart ?? []), ...t.map((q) => q.id)] } }];
+  return [{ id: one, rating: r }, ...[p, ...t].filter((q) => q.id !== one).map((q) => ({ id: q.id, rating: { retire: true, same: one } }))];
 }
 
 function render() {
@@ -126,31 +171,40 @@ function render() {
   if (listing) return drawList();
   $('#verdict').hidden = !cur;
   if (!cur) {
-    const d = el('div', 'done'), n = all.filter((p) => p.layer === kind && p.rating.pick).length; d.append(el('h1', '', n ? `That’s every ${kind === 'coffee' ? 'coffee place' : kind === 'drinks' ? 'bar and brewery' : 'food place'}.` : 'Nothing here to rate.'), el('p', '', 'Pick another kind above, or put your ratings on the map by running this on your computer:'), el('code', '', '.geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py')); s.append(d); say(); return;
+    const d = el('div', 'done'), n = all.filter((p) => p.layer === kind && p.rating.pick).length, left = all.filter((p) => p.layer === kind && unsure.has(p.id) && !settled(p));
+    d.append(el('h1', '', n ? `That’s every ${kind === 'coffee' ? 'coffee place' : kind === 'drinks' ? 'bar and brewery' : 'food place'}.` : 'Nothing left to rate here.'));
+    if (left.length) { const b = el('button', 'tab', `Go through the ${left.length} you weren’t sure about`); b.setAttribute('aria-pressed', true); b.onclick = () => { for (const p of left) unsure.delete(p.id); keepUnsure(); queue = todo(); render(); }; d.append(b); }
+    d.append(el('p', '', 'Pick another kind above, or put your ratings on the map by running this on your computer:'), el('code', '', '.geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py')); s.append(d); say(); return;
   }
   if (queue[1]) { const n = build(queue[1]); n.classList.add('next'); n.inert = true; s.append(n); }
-  const c = build(cur); s.append(c); drag(c); say(`${queue.length} left`);
+  const c = build(cur); s.append(c); drag(c); const n = all.filter((p) => p.layer === kind && p.rating.pick && !p.rating.retire).length; say(`${n} rated, ${queue.length} left`);
 }
 function drawList() {
   const L = $('#list'); L.textContent = ''; let any = false;
   const part = (title, ps) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); } };
+  const n = all.filter((p) => p.rating.pick && !p.rating.retire).length; if (n) L.append(el('p', '', `${n} places rated and saved on your computer.`));
   for (const [k, t] of [['favorite', 'Favorites'], ['yes', 'Good stops'], ['no', 'Ruled out']]) part(t, all.filter((p) => p.rating.pick === k && !p.rating.retire));
-  part('Closed', all.filter((p) => p.rating.retire));
+  const seen = new Set(); part('Listed twice, to sort out', all.filter((p) => { if (!settled(p) || p.rating.retire || seen.has(p.id)) return false; const t = twinsOf(p); for (const q of t) seen.add(q.id); return t.length; }));
+  part('Not sure', all.filter((p) => unsure.has(p.id) && !settled(p)));
+  part('Closed', all.filter((p) => p.rating.retire && !p.rating.same)); part('Listed twice, extra one hidden', all.filter((p) => p.rating.same));
   if (!any) L.append(el('p', '', 'Nothing rated yet.')); say(any ? 'Tap a place to change it' : '');
 }
 
+/** save, and believe only what the file then says */
+async function store(set) { const d = await call('/save', { set }); for (const r of d.ratings) byId(r.id).rating = r.rating; }
 async function leave(how) {
   if (busy || !cur || listing) return; busy = true;
-  const p = cur, card = $('#stack').lastElementChild, before = p.rating, r = how === 'skip' ? null : how === 'closed' ? { ...before, note: before.note ?? 'Closed.', retire: true } : answer(card, p, how), [, , dx, dy] = GO[how] ?? GO.no;
+  const p = cur, card = $('#stack').lastElementChild, set = how === 'skip' ? [] : changes(card, p, how === 'closed' ? { ...p.rating, note: p.rating.note ?? 'Closed.', retire: true } : answer(card, p, how)), [, , dx, dy] = GO[how] ?? GO.no;
+  const before = set.map(({ id }) => ({ id, rating: byId(id).rating })), was = unsure.has(p.id);
   document.activeElement?.blur?.(); stamp(card, GO[how] ? how : 'no', 1, how === 'closed' ? 'Closed' : ''); card.classList.add('go'); card.style.transform = `translate(${dx * 130}%,${dy * 130}%) rotate(${dx * 14}deg)`;
   try {
-    const [d] = await Promise.all([r && call('/save', { id: p.id, rating: r }), new Promise((f) => setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 240))]);
-    if (d) p.rating = d.rating; past.push({ p, before, saved: !!r }); queue.shift(); if (!r) queue.push(p); busy = false; render();
+    await Promise.all([set.length && store(set), new Promise((f) => setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 240))]);
+    if (how === 'skip') unsure.add(p.id); else unsure.delete(p.id); keepUnsure(); past.push({ p, before, was }); queue = todo(); busy = false; render();
   } catch (e) { card.classList.remove('go'); card.classList.add('back'); card.style.transform = ''; stamp(card, 'no', 0); busy = false; say(e.message, true); }
 }
 async function undo() {
-  if (busy || !past.length || listing) return; busy = true; const { p, before, saved } = past[past.length - 1];
-  try { if (saved) p.rating = (await call('/save', { id: p.id, rating: before })).rating; past.pop(); kind = p.layer; queue = [p, ...(queue[0]?.layer === kind ? queue : todo()).filter((q) => q !== p)]; busy = false; render(); } catch (e) { busy = false; say(e.message, true); }
+  if (busy || !past.length || listing) return; busy = true; const { p, before, was } = past[past.length - 1];
+  try { if (before.length) await store(before); if (was) unsure.add(p.id); else unsure.delete(p.id); keepUnsure(); past.pop(); kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; busy = false; render(); } catch (e) { busy = false; say(e.message, true); }
 }
 function stamp(card, how, k, text) { const s = $('.stamp', card), g = GO[how]; s.textContent = text || g[0]; s.style.background = g[1]; s.style.opacity = k; }
 
@@ -171,9 +225,9 @@ function drag(c) {
 
 for (const t of document.querySelectorAll('.tab')) t.onclick = () => { if (busy) return; listing = false; kind = t.dataset.kind; queue = todo(); render(); };
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => leave(b.dataset.go);
-$('#undo').onclick = undo; $('#show').onclick = () => { if (busy) return; listing = !listing; queue = queue.length && !listing ? queue : todo(); render(); };
+$('#undo').onclick = undo; $('#show').onclick = () => { if (busy) return; listing = !listing; queue = todo(); render(); };
 addEventListener('keydown', (e) => { if (e.target.closest?.('input')) { if (e.key === 'Enter') e.target.blur(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; const how = { ArrowRight: 'yes', ArrowLeft: 'no', ArrowUp: 'favorite', ArrowDown: 'skip' }[e.key]; if (how && !listing) { e.preventDefault(); leave(how); } else if (e.key === 'z') undo(); });
-call('/deck').then((d) => { all = d.places; view = d.view; queue = todo(); render(); }).catch((e) => { $('#verdict').hidden = true; say(e.message, true); });
+call('/deck').then((d) => { all = d.places; queue = todo(); render(); }).catch((e) => { $('#verdict').hidden = true; say(e.message, true); });
 </script>
 </body>
 </html>

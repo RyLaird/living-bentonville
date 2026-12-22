@@ -3,7 +3,7 @@
  * can guess about a place before Ryan has said anything. No files or network here (server.ts has those).
  */
 export type Pick = 'favorite' | 'yes' | 'no';
-export interface Rating { pick?: Pick; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; note?: string; retire?: boolean }
+export interface Rating { pick?: Pick; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; note?: string; retire?: boolean; /** retired because it is this other place, listed twice (its id) */ same?: string; /** ids of places that look like this one and are not */ apart?: string[] }
 /** a place as the bake writes it (o/places.json) */
 export interface Baked { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; osm?: string }
 /** an entry in places_local.json */
@@ -16,7 +16,8 @@ export const PICKS: Pick[] = ['favorite', 'yes', 'no'];
 const TICKS = ['coffee', 'local', 'hangout', 'during', 'after', 'patio', 'rack'] as const;
 /** kept as true or false: false says Ryan looked and it is not so, which corrects the guess */
 const FACTS = ['singletrack', 'road'] as const;
-const FIELDS = ['pick', ...TICKS, ...FACTS] as const;
+/** everything a rating owns in an entry */
+const FIELDS = ['pick', ...TICKS, ...FACTS, 'note', 'retire', 'same', 'apart'] as const;
 const NOTE_MAX = 200;
 
 const same = (a: unknown, b: string) => typeof a === 'string' && a.toLowerCase() === b.toLowerCase();
@@ -28,7 +29,7 @@ export function entryFor(entries: Entry[], p: Baked): Entry | undefined {
 
 export function ratingOf(e: Entry | undefined): Rating {
   const r: Record<string, unknown> = {};
-  if (e) for (const k of [...FIELDS, 'note', 'retire']) if (e[k] !== undefined) r[k] = e[k];
+  if (e) for (const k of FIELDS) if (e[k] !== undefined) r[k] = e[k];
   return r as Rating;
 }
 export const rated = (r: Rating) => PICKS.includes(r.pick as Pick);
@@ -42,6 +43,8 @@ export function clean(v: unknown): Rating | null {
   for (const k of FACTS) if (typeof q[k] === 'boolean') r[k] = q[k] as boolean;
   if (typeof q.note === 'string') { const n = q.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX); if (n) r.note = n; }
   if (q.retire === true) r.retire = true;
+  if (typeof q.same === 'string' && r.retire) r.same = q.same.slice(0, 80);
+  if (Array.isArray(q.apart)) { const a = q.apart.filter((x): x is string => typeof x === 'string').slice(0, 9).map((x) => x.slice(0, 80)); if (a.length) r.apart = a; }
   return r;
 }
 
@@ -55,9 +58,27 @@ export function apply(entries: Entry[], p: Baked, r: Rating, sameName = 1): void
   // an entry by name covers every branch of a chain; one branch's rating gets an entry of its own
   if (e && p.osm && e.match !== p.osm && sameName > 1) e = undefined;
   if (!e) { if (!p.osm) throw new Error(`"${p.n}" has no OpenStreetMap id and no entry of its own`); e = { match: p.osm, _name: p.n }; entries.push(e); }
-  for (const k of [...FIELDS, 'note', 'retire']) delete e[k];
+  for (const k of FIELDS) delete e[k];
   Object.assign(e, r);
   if (!Object.keys(e).some((k) => k !== 'match' && k !== '_name')) entries.splice(entries.indexOf(e), 1);
+}
+
+const PLAIN = /\b(the|and|coffee|cafe|co|company|house|shop|roasters?|restaurant|bar|grill|kitchen|brewing|brewery|bentonville)\b/g;
+const words = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f'\u2019.]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const core = (n: string) => { const w = words(n); return (w.replace(PLAIN, '').replace(/ /g, '') || w.replace(/ /g, '')); };
+/** How many letters differ between two words. */
+function edits(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
+  return row[b.length];
+}
+/** Do two places look like one place listed twice: close together, and the same name give or take a letter? */
+export function twins(a: Baked, b: Baked): boolean {
+  const d = Math.hypot(a.x - b.x, a.north - b.north); if (d > 150) return false;
+  const p = core(a.n), q = core(b.n), short = Math.min(p.length, q.length); if (p === q) return true;
+  // numbers are names of their own: 8th Street and 9th Street are not a slip of the pen
+  if (p.replace(/\D/g, '') !== q.replace(/\D/g, '')) return false;
+  return (short >= 5 && edits(p, q) <= (short >= 9 ? 2 : 1)) || (d <= 60 && short >= 4 && (p.startsWith(q) || q.startsWith(p)));
 }
 
 /** The nearest point of some lines to (x, n), and how far it is. */
