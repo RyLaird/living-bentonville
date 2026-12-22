@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { noBeads } from './raised.ts';
 import { LAYERS, addLayer, type Layer } from './layers.ts';
 
 /**
@@ -29,7 +30,7 @@ interface OverlayInfo { id: string; name: string; color: string; group?: Layer['
 export interface OverlayLabel { n: string; x: number; north: number; size?: number }
 interface Styled { core: LineMaterial; band: LineMaterial; s: Required<Pick<OverlayStyle, 'width' | 'band' | 'bandOpacity' | 'range'>>; day: THREE.Color; dark: THREE.Color; cDay: THREE.Color; cDark: THREE.Color }
 /** what the engine tells a styled layer each frame */
-export interface OverlayView { dist: number; night: number }
+export interface OverlayView { dist: number; night: number; /** 0 to 1: styled layers step back while one of their lines is picked out */ fade?: number }
 
 const hex = (c: string | undefined, or: string) => new THREE.Color(c && /^#[0-9a-f]{6}$/i.test(c) ? c : or);
 
@@ -58,12 +59,12 @@ export class Overlays {
   /** Each frame: styled layers follow the camera's distance and the dark. Nothing to do in a city without styles. */
   frame() {
     if (!this.styled.length || !this.view) return;
-    const { dist, night } = this.view();
+    const { dist, night, fade = 0 } = this.view();
     for (const t of this.styled) {
       const [n0, n1] = t.s.range, k = Math.min(1, Math.max(0, Math.log(dist / n0) / Math.log(n1 / n0))), e = k * k * (3 - 2 * k);
       t.core.linewidth = t.s.width[0] + (t.s.width[1] - t.s.width[0]) * e;
       t.band.linewidth = t.s.band[0] + (t.s.band[1] - t.s.band[0]) * e;
-      t.band.opacity = t.band.linewidth < 0.5 ? 0 : t.s.bandOpacity;
+      t.band.opacity = t.band.linewidth < 0.5 ? 0 : t.s.bandOpacity * (1 - fade); t.core.opacity = 0.96 * (1 - fade);
       t.core.color.copy(t.day).lerp(t.dark, night); t.band.color.copy(t.cDay).lerp(t.cDark, night);
     }
   }
@@ -79,7 +80,7 @@ export class Overlays {
         const geo = new LineSegmentsGeometry().setPositions(P), mats: LineMaterial[] = [];
         // without a style: the band and the core in the layer's colour, as always. With one: its widths, casing and night colours.
         const layers: [number, number, THREE.Color][] = st ? [[st.band?.[0] ?? 7, st.bandOpacity ?? 0.22, hex(st.casing, l.color)], [st.width?.[0] ?? 3, 0.96, col.clone()]] : [[7, 0.22, col], [2.6, 0.96, col]];
-        for (const [w, a, c] of layers) { const mat = new LineMaterial({ color: c, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false }); mats.push(mat); const m = new LineSegments2(geo, mat); m.renderOrder = 45; m.frustumCulled = false; g.add(m); }
+        for (const [w, a, c] of layers) { const mat = new LineMaterial({ color: c, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false }); if (st) noBeads(mat, a * 0.98); mats.push(mat); const m = new LineSegments2(geo, mat); m.renderOrder = 45; m.frustumCulled = false; g.add(m); }
         if (st) this.styled.push({ band: mats[0], core: mats[1], s: { width: st.width ?? [3, 1], band: st.band ?? [7, 0], bandOpacity: st.bandOpacity ?? 0.22, range: st.range ?? [1500, 20000] },
           day: col.clone(), dark: hex(st.night, l.color), cDay: hex(st.casing, l.color), cDark: hex(st.nightCasing ?? st.casing, st.casing ?? l.color) });
       }

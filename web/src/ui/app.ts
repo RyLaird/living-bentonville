@@ -18,7 +18,7 @@ import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
-import type { Trails } from '../live/trails.ts';
+import { DIFFICULTY, isDirt, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { Places } from '../live/places.ts';
 const TEXT = CITY.text ?? {};
@@ -274,12 +274,11 @@ export class App {
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
   private trail(id: number): (Node | null)[] {
     const T = this.hooks.trails, t = T?.list[id]; if (!T || !t) return [h('p', { class: 'gone' }, 'This trail is not on the map.')];
-    const DIFF: Record<string, string> = { '0': 'Easiest', '1': 'Easy', '2': 'Intermediate', '3': 'Difficult', '4': 'Extremely difficult' };
     const KIND: Record<string, string> = { mtb: 'Mountain bike trail', 'natural surface': 'Natural surface trail', 'paved bike trail': 'Paved trail', 'paved path': 'Paved path', track: 'Track', 'path, surface unknown': 'Path' };
-    const dirt = t.kind === 'mtb' || t.kind === 'natural surface', st = T.stats(id), cap = (v?: string) => (v ? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : null);
+    const dirt = isDirt(t), st = T.stats(id), cap = (v?: string) => (v ? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : null);
     const len = METRIC ? `${t.km.toFixed(1)} km` : `${(t.km * 0.621371).toFixed(1)} mi`;
     return [h('p', { class: 'kick' }, t.sys || KIND[t.kind] || 'Trail'), h('h2', {}, t.n),
-      h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFF[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
+      h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFFICULTY[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
         this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', t.oneway ? 'Yes, ride it one way' : null)].filter(Boolean) as Node[])),
       this.profileChart(id),
       this.hooks.ride ? h('div', { class: 'acts' }, h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail')) : null,

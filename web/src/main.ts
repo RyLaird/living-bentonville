@@ -2,7 +2,7 @@ import { Tours } from './live/tours.ts';
 import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
 import { Overlays } from './live/overlays.ts';
-import { Trails } from './live/trails.ts';
+import { Trails, brief } from './live/trails.ts';
 import { Places } from './live/places.ts';
 import { TrailRide } from './live/ride.ts';
 import './style.css';
@@ -62,11 +62,12 @@ const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if 
 const future = new Future(en.scene); void future.load().then((any) => { if (any && app.wantsFuture()) void future.show(true); });
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
-const trails = new Trails(en.scene, (x, z) => en.city.height(x, z));
+// ?lift=wall, ribbon or off: how a trail pointed at or selected rises off the ground (raised.ts)
+const LIFT = QS.get('lift'), trails = new Trails(en.scene, (x, z) => en.city.height(x, z), LIFT === 'ribbon' || LIFT === 'off' ? LIFT : 'wall');
 // trail names, softly, along each named trail whose layer is on; longer trails win a crowded spot
 const trailNames = () => { if (!TRAIL_HI) return; labels.add(trails.list.flatMap((t, i) => { if (/^Unnamed /.test(t.n) || !trails.visible(t)) return []; const c = trails.center(i); return c ? [{ n: t.n, x: c[0], z: c[1], rank: 64 - Math.min(4, t.km), cls: 'trl', lo: 0, hi: TRAIL_HI }] : []; }), 'trails'); };
 void trails.load().then(() => trailNames());
-const ride = new TrailRide(en.scene, en.rig, (x, z) => en.city.height(x, z), trails); en.onFrame.push((dt) => ride.frame(dt));
+const ride = new TrailRide(en.scene, en.rig, (x, z) => en.city.height(x, z), trails); en.onFrame.push((dt) => { ride.frame(dt); trails.frame(dt, en.mpp, ride.active); });
 // the trail under the pointer, if trails are baked: picked on the ground, within a few pixels of the line
 const places = new Places(en.scene, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push(() => places.frame());
 // names beside markers, only for places whose layer is on; made again whenever a layer is switched
@@ -77,7 +78,7 @@ void places.load().then((any) => { if (any) placeNames(); });
 const placeAt = (e: PointerEvent | MouseEvent) => { if (!places.list.length) return null; const [x, y] = at(e), s = places.pickScreen(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight, FINGER.matches ? 12 : 0); if (s != null || places.style) return s; const g = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return g ? places.pick(g.x, g.z, Math.min(250, Math.max(8, en.mpp * 12))) : null; };
 const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.append(tip);
 const trailAt = (e: PointerEvent | MouseEvent) => { if (!trails.list.length) return null; const g = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return g ? trails.pick(g.x, g.z, FINGER.matches ? Math.min(300, Math.max(12, en.mpp * 22)) : Math.min(150, Math.max(6, en.mpp * 9))) : null; };
-const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night })); // trail system names, while any trail layer is on
+const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night, fade: trails.fade })); // trail system names, while any trail layer is on
 const systemNames = () => labels.add(LAYERS.some((l) => l.on && l.overlay && /^(mtb-|paved$)/.test(l.overlay)) || !overlays.labels.length ? overlays.labels.map((l) => ({ n: l.n, x: l.x, z: -l.north, rank: 14 - Math.min(6, (l.size ?? 0) / 10), cls: 'area', lo: 0.45, hi: 7 + Math.min(10, (l.size ?? 0) / 8) })) : [], 'overlays');
 void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNames(); }); en.onFrame.push(() => overlays.frame());
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); trailNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); } }); app.learnYears(); app.renderExplore(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
@@ -120,7 +121,7 @@ setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 /** a fingertip covers more of the screen than a mouse pointer: taps reach further for a trail or a pin */
 const FINGER = matchMedia('(pointer: coarse)');
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
-canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; const pl = m || t ? null : placeAt(e), tr = m || t || pl != null ? null : trailAt(e); trails.hover(tr); canvas.classList.toggle('hit', !!(m || t || pl != null || tr != null)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; const pp = pl != null ? places.list[pl] : null, name = pp ? (labels.showing(pp.n, 'poi', pp.x) ? null : pp.named ? `${pp.n} · ${pp.k}` : pp.k) : tr != null ? trails.list[tr].n : null; tip.hidden = name == null; if (name != null) { tip.textContent = name; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; } });
+canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; const pl = m || t ? null : placeAt(e), tr = m || t || pl != null ? null : trailAt(e); trails.hover(tr); canvas.classList.toggle('hit', !!(m || t || pl != null || tr != null)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; const pp = pl != null ? places.list[pl] : null, name = pp ? (labels.showing(pp.n, 'poi', pp.x) ? null : pp.named ? `${pp.n} · ${pp.k}` : pp.k) : tr != null ? trails.list[tr].n : null; tip.hidden = name == null; if (name != null) { tip.replaceChildren(name, ...(tr != null ? [h('em', {}, brief(trails.list[tr]))] : [])); tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; } });
 canvas.addEventListener('pointerleave', () => { trails.hover(null); tip.hidden = true; });
 // Option-click (Alt-click): show the latitude and longitude of that spot, copied for pasting into places_local.json
 let pinTip: HTMLElement | null = null, pinMark: THREE.Mesh | null = null;
