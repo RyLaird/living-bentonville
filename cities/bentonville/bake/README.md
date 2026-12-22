@@ -43,6 +43,17 @@ To refresh only the trails (seconds, no full bake), then reload the page:
 The trail layers are under **Trails & nature** in the Layers panel (press L); places are under **Ride** and **Eat and drink**. Their look comes from
 `cities/bentonville/trail_style.json`; add a palette name to try another: `trail_layers.py web/public/city ozark`.
 
+## Rating places
+
+```sh
+npm run rate
+```
+
+Shows coffee, drinks and food places as cards to swipe, on this computer or a phone on the same Wi-Fi. Answers go straight into
+`places_local.json`; run `trail_layers.py` afterwards to put them on the map. Whether singletrack is close and whether a busy road
+is in the way are guessed as the crow flies (`busy_roads.py`, `../rate/ratings.ts`) and can be corrected on the card. The ratings
+are public like the rest of this repository, including the places ruled out.
+
 ## Running a check
 
 ```sh

@@ -4,7 +4,8 @@
     "Each entry either matches an OSM place (\"match\": its OSM id like \"node/1127577360\", or its exact name) or is a new place (\"lat\" and \"lon\" and \"kind\").",
     "kind: trailheads, bike-shops, bike-fix, water, coffee, drinks, food, stay.",
     "Fixes: name, what (the small line on the card, e.g. Bar, Brewery), addr, hours, web, note (our own words), retire (true hides it).",
-    "Ratings (all optional, from local knowledge): bike 1 to 5 (how bike friendly), during (good stop mid-ride), after (good after a ride), patio, rack (bike rack).",
+    "Ratings (all optional, from local knowledge; npm run rate fills them in from cards): pick favorite, yes or no (no: rule it out for riders), coffee (great coffee), local (local spot), hangout (riders hang out here), singletrack (close by), road (busy road to cross), bike 1 to 5 (how bike friendly), during (good stop mid-ride), after (good after a ride), patio, rack (bike rack).",
+    "_name says which place an OSM id is, for whoever reads this file. The bake ignores it.",
     "check: a reminder for us; the bake prints it until it is removed."
   ],
   "places": [
