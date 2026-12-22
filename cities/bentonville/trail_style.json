@@ -139,6 +139,90 @@
           "#777777"
         ]
       }
+    },
+    "deep": {
+      "name": "Deep earth",
+      "casing": [
+        "#f4efe1",
+        "#10161c"
+      ],
+      "casingOpacity": 0.6,
+      "colors": {
+        "easiest": [
+          "#e9d9ae",
+          "#a89c7c"
+        ],
+        "easy": [
+          "#4f7a3a",
+          "#5a7d48"
+        ],
+        "intermediate": [
+          "#2f5f86",
+          "#4a7396"
+        ],
+        "difficult": [
+          "#2b2220",
+          "#8d7f76"
+        ],
+        "extreme": [
+          "#9c3520",
+          "#a04a35"
+        ],
+        "unrated": [
+          "#c4822c",
+          "#9c7038"
+        ],
+        "paved": [
+          "#7a5c78",
+          "#7d667c"
+        ],
+        "paths": [
+          "#b8ad97",
+          "#6e675a"
+        ]
+      }
+    },
+    "clay": {
+      "name": "Warm clay",
+      "casing": [
+        "#f4efe1",
+        "#10161c"
+      ],
+      "casingOpacity": 0.6,
+      "colors": {
+        "easiest": [
+          "#e6c98f",
+          "#a8946c"
+        ],
+        "easy": [
+          "#7d8f3c",
+          "#74823f"
+        ],
+        "intermediate": [
+          "#3d7a7d",
+          "#4a7c7e"
+        ],
+        "difficult": [
+          "#3a2a22",
+          "#8f7d70"
+        ],
+        "extreme": [
+          "#b5482a",
+          "#a5523a"
+        ],
+        "unrated": [
+          "#d39b3f",
+          "#a37c3c"
+        ],
+        "paved": [
+          "#9a8f83",
+          "#7a7168"
+        ],
+        "paths": [
+          "#c2b8a4",
+          "#6e675a"
+        ]
+      }
     }
   },
   "places": {

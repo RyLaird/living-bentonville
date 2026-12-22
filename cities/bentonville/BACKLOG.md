@@ -12,6 +12,11 @@ the map; OZ is for checking until its use is agreed.
 - [x] Trails switched on by default (a layer can say `on`; a visitor's own choice is kept)
 - [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
 - [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
+- [x] Hover and selection: the trail lifts off the ground in its own colour, the rest fade, the label adds difficulty and length
+      (`web/src/live/raised.ts`; compare looks with `?lift=wall`, `ribbon` or `off`)
+- [x] Select several trails (Shift-click, Cmd-click or Add trails on the card): total length and climb, each listed
+- [x] Compared Deep earth and Warm clay (Dec 22): staying with Ozark earth, since easy trails get lost in both (`trail_style.json`; try
+      colours without a bake with `?colors=`)
 - [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
 
 ## The panel and live feeds
@@ -125,6 +130,10 @@ the map; OZ is for checking until its use is agreed.
       no filter every trail would glow)
   - [ ] Tune the Find a trail glow later (accepted as is for now): strength and colour, maybe dim the trails that
         don't match instead
+- [x] Eat and drink stays where the map is (Dec 22; it used to fly to the square): coffee, drinks or food, each row says which trail it
+      is by, a row and its pin light up together, and a place opened from the list has a way back
+  - [ ] Still discovering (Ryan): something more playful than a list. Ideas: draw the way to a place from the trail you picked; "on your
+        way" stops along the trails selected with Shift-click; a small ring that widens from the middle of the map as you scroll the list
 - [ ] Where to stay (later), Design my ride (later: the ride builder)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
       trailhead). Still to do from the plan: bike rental shops and rental stations on the map and listed, with what they rent
