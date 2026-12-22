@@ -18,6 +18,9 @@ All output is in `.geo/bentonville/`, which is not committed.
 ## Our own lists (in `cities/bentonville/`, committed, ours to publish)
 
 - **`trail_names.json`**: names that mean the same trail (Tunnel Vision 2 to 7 are Tunnel Vision; the Greenway's names).
+- **`one_way.json`**: one-way trails, on top of OpenStreetMap's tags. `down` adds downhill-only trails OpenStreetMap does
+  not mark; `not` takes the arrows off one it marks wrongly. Run `trail_layers.py` after editing. It also prints trails
+  whose name or description suggests one-way but have no tag, as leads to check.
 - **`systems.json`**: trail systems OpenStreetMap does not outline as a park, by trail name or by town.
 
 ## To do

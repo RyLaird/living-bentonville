@@ -11,7 +11,9 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Refine Ozark earth: day and night colours, casing strength
 - [x] Trails switched on by default (a layer can say `on`; a visitor's own choice is kept)
 - [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
-- [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
+- [x] One-way arrows along downhill-only trails, from OpenStreetMap's one-way tags and our own `one_way.json`
+      (`web/src/live/arrows.ts`)
+- [ ] Arrows on one-way climbs and loops too (the data is there: `way` in trails.json; only downhill ones are drawn)
 - [x] Hover and selection: the trail lifts off the ground in its own colour, the rest fade, the label adds difficulty and length
       (`web/src/live/raised.ts`; compare looks with `?lift=wall`, `ribbon` or `off`)
 - [x] Select several trails (Shift-click, Cmd-click or Add trails on the card): total length and climb, each listed

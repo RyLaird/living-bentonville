@@ -333,7 +333,7 @@ export class App {
     const len = METRIC ? `${t.km.toFixed(1)} km` : `${(t.km * 0.621371).toFixed(1)} mi`;
     return [h('p', { class: 'kick' }, t.sys || KIND[t.kind] || 'Trail'), h('h2', {}, t.n),
       h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFFICULTY[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
-        this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', t.oneway ? 'Yes, ride it one way' : null)].filter(Boolean) as Node[])),
+        this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', T.oneWay(id))].filter(Boolean) as Node[])),
       this.profileChart(id),
       h('div', { class: 'acts' }, this.hooks.ride ? h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail') : null, this.addButton()),
       this.adding ? h('p', { class: 'quiet' }, 'Pick more trails on the map to add them.') : null,
