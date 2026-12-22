@@ -69,7 +69,7 @@ const trailNames = () => { if (!TRAIL_HI) return; labels.add(trails.list.flatMap
 void trails.load().then(() => trailNames());
 const ride = new TrailRide(en.scene, en.rig, (x, z) => en.city.height(x, z), trails); en.onFrame.push((dt) => { ride.frame(dt); trails.frame(dt, en.mpp, ride.active, en.night); });
 // the trail under the pointer, if trails are baked: picked on the ground, within a few pixels of the line
-const places = new Places(en.scene, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push((dt) => places.frame(dt));
+const places = new Places(en.top, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push((dt) => places.frame(dt));
 // names beside markers, only for places whose layer is on; made again whenever a layer is switched
 const layerOn = (id?: string) => !id || (LAYERS.find((l) => l.overlay === id)?.on ?? true);
 const placeNames = () => { const ns = places.style?.names; if (!ns) return; const F = places.focused, C = places.context; labels.add(places.list.filter((p) => p.named && layerOn(p.layer) && (!F || F.includes(p.layer ?? '') || C.includes(p.layer ?? ''))).map((p) => { const sign = places.shape(p.layer) === 'sign'; return { n: p.n, x: p.x, z: -p.north, rank: sign ? 50 : 60, cls: 'poi', lo: 0, hi: sign ? ns.trailheadZoom ?? 2 : ns.zoom ?? 1.2, dx: sign ? 20 : 16, dy: sign ? -28 : -22 }; }), 'places'); };
