@@ -82,6 +82,12 @@ the map; OZ is for checking until its use is agreed.
         food or a beer after, numbered and joined on the map with the system's trails lit. One stop can be swapped, or the day dealt
         again. Places known to be shut then are left out; hours come from OSM and many places have none ("hours not listed").
         Distances are straight-line. Ratings (`rate` on a place) will steer it once there are some
+  - [x] Deal me a day, round 2 (Dec 22, from Ryan trying it): on the bike all day or driving to the trail; "In the mood for" tags (beer,
+        wine, cocktails, meals, no alcohol), guessed from a place's kind, name, note and cuisine until the rating cards say; a gap
+        rather than a poor stop where little is good by bike (Bella Vista)
+  - [x] Local riding knowledge steers it (Ryan, Dec 22): `city.json` → `rides`: the Greenway ties Bella Vista to town (finish there), downtown
+        serves Coler and Slaughter Pen, 8th Street (Third Space, Gateway Park, on to Coler), 3rd Street into Coler, a note on Handcut Hollow
+  - [ ] Deal me a day, next: other shapes of day (ride, eat, ride again; just a ride and a beer), more tags as ratings grow
   - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time
   - [ ] Refuel midway: food and drink near the trails or on the way between systems (the Greenway links many)
   - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted

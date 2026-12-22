@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openAt, parseHours } from '../web/src/live/hours.ts';
-import { choices, deal, fromTrails } from '../web/src/live/day.ts';
+import { choices, deal, fromTrails, linked, tastesOf, type Wants } from '../web/src/live/day.ts';
 import type { MapPlace } from '../web/src/live/places.ts';
 
 describe('opening hours', () => {
@@ -17,6 +17,23 @@ describe('a dealt day', () => {
   const run = (ps: MapPlace[], stop = 0) => choices(ps, fromTrails(ps, trail), stop, 0, 480).map((c) => ps[c.i].n);
   it('puts the nearest first and leaves out what is shut or too far', () => expect(run([p('far', 'coffee', 9000), p('b', 'coffee', 900), p('a', 'coffee', 100), p('shut', 'coffee', 50, { text: 'Main St\n\nHours: Mo-Su 10:00-18:00' }), p('beer', 'drinks', 10)])).toEqual(['a', 'b']));
   it('lets local knowledge outweigh distance', () => expect(run([p('chain', 'coffee', 200), p('loved', 'coffee', 1800, { rate: { pick: 'favorite', coffee: true } }), p('no', 'coffee', 10, { rate: { pick: 'no' } })])).toEqual(['loved', 'chain']));
-  it('prefers somewhere fine in bike clothes', () => expect(run([p('dressy', 'food', 100, { rate: { dress: 'dressy' } }), p('clean', 'food', 100, { rate: { dress: 'clean' } }), p('kit', 'food', 900, { rate: { dress: 'bike' } })], 1)).toEqual(['kit', 'clean', 'dressy']));
-  it('never deals one place twice, and leaves a gap rather than force one', () => { const c = (i: number) => ({ i, d: 0, open: { state: 'unknown' as const } }); expect(deal([[c(1)], [c(1), c(2)], [c(1), c(2)]], () => 0)).toEqual([1, 2, null]); });
+  it('prefers somewhere fine in bike clothes, and leaves dressing up to those who drive', () => expect(run([p('dressy', 'food', 100, { rate: { dress: 'dressy' } }), p('clean', 'food', 100, { rate: { dress: 'clean' } }), p('kit', 'food', 900, { rate: { dress: 'bike' } })], 1)).toEqual(['kit', 'clean']));
+  const want = (ps: MapPlace[], stop: number, w: Wants) => choices(ps, fromTrails(ps, trail), stop, 0, 480, w).map((c) => ps[c.i].n);
+  it('rides only to what is close, beside a path or vouched for, and drives farther before and after', () => {
+    const ps = [p('mall', 'food', 3000), p('path', 'food', 3000), p('liked', 'food', 3000, { rate: { ride: true } }), p('road', 'food', 300, { rate: { road: true } })], path = [9999, 100, 9999, 9999];
+    expect(want(ps, 1, { path }).sort()).toEqual(['liked', 'path']); expect(want(ps, 2, { path, drive: true })).toContain('mall'); expect(want(ps, 1, { path, drive: true })).not.toContain('mall');
+  });
+  it('follows the ways local riders use, back into town from a system far out', () => {
+    const far = [{ n: 'Loop', kind: 'mtb', km: 9, lines: [[0, 9000, 0, 9500]] }], way = { n: 'Greenway', kind: 'paved bike trail', km: 9, lines: [[0, 8800, 0, 0]] }, ps = [p('strip', 'food', 0, { north: 7000 }), p('town', 'food', 100), p('off', 'food', 2500)], links = [{ n: 'the Greenway', trail: 'Greenway', end: [0, 0] as [number, number] }];
+    const dist = fromTrails(ps, far), via = linked(ps, links, [way], 'Out', far, dist), go = (stop: number) => choices(ps, dist, stop, 0, 480, { via }).map((c) => ps[c.i].n);
+    expect(go(2)).toEqual(['town', 'strip']); expect(go(1)).toEqual(['strip']);
+    expect(linked(ps, [{ n: 'Main St', line: [[-500, 0], [500, 0]], serves: ['Other'] }], [], 'Out', far, dist)).toEqual([null, null, null]);
+  });
+  it('is swayed by wishes: a drink afterwards, a meal partway', () => {
+    const ps = [p('Grill', 'food', 50), p('Slices', 'food', 900, { text: '1 Main St\n\nPizza' }), p('Cellar', 'drinks', 900, { k: 'Winery' }), p('Hops', 'drinks', 50, { k: 'Brewery' })];
+    expect(want(ps, 1, { tastes: ['wine', 'pizza'] })[0]).toBe('Slices'); expect(want(ps, 2, { tastes: ['wine', 'pizza'] })[0]).toBe('Cellar'); expect(want(ps, 2, { tastes: ['dry'] })).toEqual(['Grill', 'Slices']);
+    expect(tastesOf(p('Any', 'drinks', 0, { rate: { serves: ['cocktails'] } }))).toEqual(['cocktails']); expect(tastesOf(p('Smoke', 'food', 0, { text: 'Barbecue' }))).toEqual(['barbecue']);
+  });
+  it('never reshuffles into something much worse', () => { const c = (i: number, s: number) => ({ i, d: 0, s, path: false, open: { state: 'open' as const } }); expect(deal([[c(1, 0), c(2, 1), c(3, 4)]], (n) => n - 1)).toEqual([2]); });
+  it('never deals one place twice, and leaves a gap rather than force one', () => { const c = (i: number) => ({ i, d: 0, s: i, path: false, open: { state: 'unknown' as const } }); expect(deal([[c(1)], [c(1), c(2)], [c(1), c(2)]], () => 0)).toEqual([1, 2, null]); });
 });

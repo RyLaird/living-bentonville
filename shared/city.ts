@@ -11,6 +11,7 @@ export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat
  */
 export type Area = { x: number; z: number; r: number; names?: string[] } | { trails: string };
 
+export interface RideLink { n: string; trail?: string; line?: [number, number][]; near?: number; serves?: string[]; end?: [number, number] }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -141,6 +142,13 @@ export interface City {
    * shows it, not yet open.
    */
   explore?: { id: string; label: string; later?: boolean }[];
+  /**
+   * What local riders know about getting about by bike, for a dealt day in Eat and drink. `links`: good ways to ride between
+   * trails and town, each worded as the card says it ("along the river path"): a named trail on the map or a line of [x, z] in metres from the centre (one point does for a district),
+   * how near a place must be to count as on it (`near`, 300 m), the trail systems it serves (a trail also serves any system
+   * within a kilometre of it) and `end`, where a ride along it from a far system is best finished. `notes`: a line of advice per system.
+   */
+  rides?: { links?: RideLink[]; notes?: Record<string, string> };
   /** live feeds this city does not run, as adapter ids or patterns (as DISABLE_ADAPTERS in .env, which still adds to these) */
   feeds?: { off?: string[] };
 }

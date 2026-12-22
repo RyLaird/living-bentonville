@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { openAt, type Open } from './hours.ts';
+import type { RideLink } from '../../../shared/city.ts';
 import type { MapPlace } from './places.ts';
 import type { Trail } from './trails.ts';
 
@@ -10,38 +11,73 @@ export const STOPS = [
   { id: 'during', title: 'Stop partway', layers: ['food', 'coffee'], after: 120 },
   { id: 'after', title: 'After the ride', layers: ['drinks', 'food'], after: 240 },
 ] as const;
-export interface Choice { /** the place's index */ i: number; /** metres from the nearest trail of the system, in a straight line */ d: number; open: Open }
+export interface Choice { /** the place's index */ i: number; /** metres from the nearest trail of the system, in a straight line */ d: number; /** beside a paved bike path */ path: boolean; /** on a way local riders use */ via?: Via; open: Open; /** lower suits better */ s: number }
+/** What the rider would like. Everything may be left out: then it is a day spent on the bike, with no wishes. */
+export interface Wants { /** driving to the trail, so the stops before and after may be farther off */ drive?: boolean; tastes?: string[]; /** metres from each place to the nearest paved bike path */ path?: number[]; /** the ways local riders use, by place */ via?: (Via | null)[] }
 
-/** The farthest a stop may be from the trails, in metres. */
-const FAR = 6000;
+/** Wishes that sway a day: what tells that a place has it (its kind, name, note or cuisine), and whether it is a drink or a meal. */
+export const TASTES: { id: string; name: string; for: 'drink' | 'meal'; is: RegExp }[] = [
+  { id: 'beer', name: 'Beer', for: 'drink', is: /brewery|brewing|\bbeers?\b|\bpub\b|tap ?(room|house)|\btap\b|biergarten/i }, { id: 'wine', name: 'Wine', for: 'drink', is: /\bwines?\b|winery|vineyard/i }, { id: 'cocktails', name: 'Cocktails', for: 'drink', is: /cocktail|distillery|speakeasy|spirits|^bar$/im },
+  { id: 'pizza', name: 'Pizza', for: 'meal', is: /pizz/i }, { id: 'tacos', name: 'Tacos', for: 'meal', is: /taco|taquer|mexican|tex-mex/i }, { id: 'burgers', name: 'Burgers', for: 'meal', is: /burger/i }, { id: 'barbecue', name: 'Barbecue', for: 'meal', is: /barbe[cq]ue|\bbbq\b/i }, { id: 'sandwiches', name: 'Sandwiches', for: 'meal', is: /sandwich|\bdeli\b|\bsubs?\b/i }, { id: 'breakfast', name: 'Breakfast', for: 'meal', is: /breakfast|brunch|bagel|pancake|diner/i },
+];
+/** Which of the wishes a place answers. What someone local wrote down about its drinks counts as well as what its own words say. */
+export function tastesOf(p: MapPlace): string[] {
+  const words = [p.k, p.n, (p.text ?? '').replace(/(^|\n)Hours: .*/g, '')].join('\n'), serves = p.rate?.serves ?? []; return TASTES.filter((t) => (t.for === 'meal' ? p.layer !== 'drinks' : p.layer !== 'coffee') && (serves.includes(t.id) || t.is.test(words))).map((t) => t.id);
+}
+
+/** How far from the trails a stop may be, in metres: ridden to with nothing known about it, ridden to along a paved bike path or because someone local vouches for it, and driven to. */
+const NEAR = 1200, RIDE = 5000, DRIVE = 16000, /** and how close to the path counts as beside it */ BESIDE = 250;
 /** a place's opening hours: the "Hours:" line of its card */
 export const hoursOf = (p: MapPlace) => /(?:^|\n)Hours: (.+)/.exec(p.text ?? '')?.[1];
 
 /** How far each place is from a system's trails, in metres. */
 export function fromTrails(places: MapPlace[], trails: Trail[]): number[] {
-  return places.map((p) => { let b = Infinity; for (const t of trails) for (const s of t.lines) for (let k = 0; k + 1 < s.length; k += 2) { const dx = s[k] - p.x, dn = s[k + 1] - p.north, q = dx * dx + dn * dn; if (q < b) b = q; } return Math.sqrt(b); });
+  return places.map((p) => { let b = Infinity; for (const t of trails) for (const s of t.lines) for (let k = 0; k + 1 < s.length; k += 2) { let dx = s[k] - p.x, dn = s[k + 1] - p.north; if (k + 3 < s.length) { const ax = s[k + 2] - s[k], an = s[k + 3] - s[k + 1], f = Math.max(0, Math.min(1, -(dx * ax + dn * an) / (ax * ax + an * an || 1))); dx += ax * f; dn += an * f; } const q = dx * dx + dn * dn; if (q < b) b = q; } return Math.sqrt(b); });
+}
+/** A good way to ride between a system and a place, and how far off that makes it feel, in kilometres. */
+export interface Via { n: string; trail?: string; cost: number }
+/** Which places are on a way local riders use to get to or from a system (city.json `rides`), as the crow flies. */
+export function linked(places: MapPlace[], links: RideLink[], trails: Trail[], system: string, own: Trail[], dist: number[]): (Via | null)[] {
+  const out: (Via | null)[] = places.map(() => null), at = (l: Trail[], x: number, north: number) => fromTrails([{ x, north } as MapPlace], l)[0];
+  for (const l of links) {
+    const way = l.trail ? trails.filter((t) => t.n === l.trail) : [{ n: l.n, kind: '', km: 0, lines: [(l.line ?? []).flatMap(([x, z]) => [x, -z])] }]; if (!way.length) continue;
+    if (!l.serves?.includes(system) && !(l.trail && way.some((t) => t.lines.some((s) => { for (let k = 0; k + 1 < s.length; k += 10) if (at(own, s[k], s[k + 1]) < 1000) return true; return false; })))) continue;
+    // from a system well out of town the best stops are where the ride ends, not wherever the way passes first
+    const end = l.end && at(own, l.end[0], -l.end[1]) > 3000 ? l.end : null;
+    fromTrails(places, way).forEach((d, i) => { if (d > (l.near ?? 300)) return; const p = places[i], cost = end ? (Math.hypot(p.x - end[0], p.north + end[1]) / 1000) * 0.3 - 1 : (dist[i] / 1000) * 0.3; if (!out[i] || cost < out[i]!.cost) out[i] = { n: l.n, trail: l.trail, cost }; });
+  }
+  return out;
 }
 /**
- * The places that suit one stop, best first: near the trails, open then, and well rated for it by someone local. A place
- * known to be shut is left out; one whose hours nobody has written down comes a little later than one known to be open.
+ * The places that suit one stop, best first: easy to ride to, open then, and well rated for it by someone local. A place
+ * known to be shut is left out, and so is one that is awkward on a bike: better no stop than a poor one. One whose hours
+ * nobody has written down comes a little later than one known to be open.
  */
-export function choices(places: MapPlace[], dist: number[], stop: number, day: number, minute: number): Choice[] {
-  const S = STOPS[stop], out: (Choice & { s: number })[] = [];
+export function choices(places: MapPlace[], dist: number[], stop: number, day: number, minute: number, want: Wants = {}): Choice[] {
+  const S = STOPS[stop], out: Choice[] = [], drive = !!want.drive && S.id !== 'during', tastes = want.tastes ?? [], dry = tastes.includes('dry');
+  // a drink is for after the ride; a meal is for partway, and for afterwards too unless a drink was asked for
+  const wish = TASTES.filter((t) => tastes.includes(t.id)), drinks = wish.filter((t) => t.for === 'drink' && !dry), ask = S.id === 'before' ? [] : S.id === 'after' && drinks.length ? drinks : wish.filter((t) => t.for === 'meal');
   places.forEach((p, i) => {
-    const r = p.rate ?? {}, kind = (S.layers as readonly string[]).indexOf(p.layer ?? ''); if (!p.named || kind < 0 || dist[i] > FAR || r.pick === 'no') return;
+    const r = p.rate ?? {}, kind = (S.layers as readonly string[]).indexOf(p.layer ?? ''); if (!p.named || kind < 0 || r.pick === 'no' || (dry && p.layer === 'drinks')) return;
+    const path = (want.path?.[i] ?? Infinity) < BESIDE, via = (dist[i] <= (S.id === 'during' ? RIDE : DRIVE) && want.via?.[i]) || undefined, known = r.pick === 'favorite' || r.pick === 'yes' || !!r.ride || (r.bike ?? 0) >= 4 || (S.id === 'during' && !!r.during) || (S.id === 'after' && !!r.after);
+    if (dist[i] > (drive || via ? DRIVE : known || path ? RIDE : NEAR) || (!drive && ((r.road && !known) || r.dress === 'dressy'))) return;
     const open = openAt(hoursOf(p), day, minute + S.after); if (open.state === 'closed') return;
-    // lower is better: a kilometre from the trails weighs 1, and what a local says about the place can outweigh a few
-    let s = dist[i] / 1000 + (open.state === 'unknown' ? 0.4 : 0) + kind * 0.3 - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road ? 1 : 0);
+    // lower is better: a kilometre from the trails weighs 1 on a bike, and what a local says about the place can outweigh a few
+    const plain = (dist[i] / 1000) * (drive ? 0.2 : path ? 0.6 : 1), way = via && (S.id === 'during' ? (dist[i] / 1000) * 0.3 : via.cost);
+    let s = Math.min(plain, way ?? plain) + (open.state === 'unknown' ? 0.4 : 0) + kind * 0.3 - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road && !drive ? 1 : 0);
     if (S.id === 'before' && r.coffee) s -= 1; if ((S.id === 'during' && r.during) || (S.id === 'after' && r.after)) s -= 1.5; for (const k of ['local', 'hangout'] as const) if (r[k]) s -= 0.6; for (const k of ['singletrack', 'patio', 'rack'] as const) if (r[k]) s -= 0.3;
     // before and during a ride people are in bike clothes; afterwards there may be time to change
     if (r.dress) s += { bike: -0.6, clean: S.id === 'after' ? 0.5 : 2, dressy: S.id === 'after' ? 1.5 : 4 }[r.dress] ?? 0;
-    out.push({ i, d: dist[i], open, s });
+    if (r.ride && !drive) s -= 1.5;
+    if (p.k === 'Fast food' && !known) s += 1.5;
+    if (ask.length) { const has = tastesOf(p); if (ask.some((t) => has.includes(t.id))) s -= 3; }
+    out.push({ i, d: dist[i], path, via, open, s });
   });
-  return out.sort((a, b) => a.s - b.s).map(({ i, d, open }) => ({ i, d, open }));
+  return out.sort((a, b) => a.s - b.s);
 }
-/** One place for each stop, no place twice. `pick` chooses among a stop's best few (0 is the best); null where nothing suits. */
+/** One place for each stop, no place twice. `pick` chooses among a stop's best few (0 is the best), none of them much worse than the best; null where nothing suits. */
 export function deal(all: Choice[][], pick: (n: number, stop: number) => number): (number | null)[] {
-  const used = new Set<number>(); return all.map((l, k) => { const free = l.filter((c) => !used.has(c.i)).slice(0, 8); if (!free.length) return null; const c = free[Math.min(free.length - 1, pick(free.length, k))]; used.add(c.i); return c.i; });
+  const used = new Set<number>(); return all.map((l, k) => { const left = l.filter((c) => !used.has(c.i)), free = left.filter((c) => c.s <= left[0].s + 1.5).slice(0, 8); if (!free.length) return null; const c = free[Math.min(free.length - 1, pick(free.length, k))]; used.add(c.i); return c.i; });
 }
 
 /** The day on the map: dashed arcs from stop to stop, drawn over the finished picture. */
