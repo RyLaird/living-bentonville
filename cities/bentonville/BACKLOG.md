@@ -78,6 +78,10 @@ the map; OZ is for checking until its use is agreed.
       trails lifted in their own colors with the rest faded, as in Find a trail (`city.json` → `places`, the third item of each)
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
 - [ ] **Eat and drink, built around a ride day** (Eat and drink is only a small start today):
+  - [x] Deal me a day (Dec 22, Ryan's pick): choose a trail system and a start time, and the card deals coffee first, a stop partway and
+        food or a beer after, numbered and joined on the map with the system's trails lit. One stop can be swapped, or the day dealt
+        again. Places known to be shut then are left out; hours come from OSM and many places have none ("hours not listed").
+        Distances are straight-line. Ratings (`rate` on a place) will steer it once there are some
   - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time
   - [ ] Refuel midway: food and drink near the trails or on the way between systems (the Greenway links many)
   - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted
