@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LAYERS } from './layers.ts';
 import { Raised, type Lift } from './raised.ts';
 import { METRIC } from '../../../shared/units.ts';
@@ -104,16 +103,17 @@ export class Trails {
   /** The selected trails, lifted off the ground in their own colours. The first one carries the profile's dot. */
   highlight(ids: number[]) {
     for (const [i, r] of this.hl) if (!ids.includes(i)) { this.drop(r); this.hl.delete(i); }
-    for (const i of ids) if (!this.hl.has(i)) { const r = this.raise(i, 6, 13, i === this.hvId ? this.hv?.grown ?? 0 : 0, 47); if (r) this.hl.set(i, r); }
+    for (const i of ids) if (!this.hl.has(i)) { const r = this.raise([i], 6, 13, i === this.hvId ? this.hv?.grown ?? 0 : 0, 47); if (r) this.hl.set(i, r); }
     if (this.hvId != null && ids.includes(this.hvId)) { this.drop(this.hv); this.hv = null; this.hvId = null; }
   }
 
-  /** A warm glow on a set of trails (the Find a trail matches), or none. Redrawn only when the set changes. */
-  glow(ids: number[] | null) {
-    const key = ids?.length ? ids.join(',') : ''; if (key === this.glowKey) return; this.glowKey = key; this.drop(this.gl); this.gl = null;
-    if (ids?.length) this.gl = this.draw(ids, [[11, '#ffb52e', 0.28], [4, '#ffe9a8', 0.85]], 45);
+  /** A set of trails picked out together (a trail system, or the Find a trail matches), or none: lifted like a hovered trail, each in its own colour, while the rest fade. Trails of one colour are drawn as one, so a large set stays cheap. */
+  light(ids: number[] | null) {
+    const key = ids?.length ? ids.join(',') : ''; if (key === this.setKey) return; this.setKey = key; for (const r of this.set) this.drop(r); this.set = [];
+    const by = new Map<string, number[]>(); for (const i of ids ?? []) { const c = this.color(i); by.set(c, [...(by.get(c) ?? []), i]); }
+    for (const l of by.values()) { const r = this.raise(l, 5, 6, 0, 45); if (r) this.set.push(r); }
   }
-  private gl: THREE.Group | null = null; private glowKey = '';
+  private set: Raised[] = []; private setKey = '';
 
   /** The trail's colour exactly as its layer draws it now, day or night, for the line and for lists. */
   color(i: number): string { const l = this.list[i]?.layer ? LAYERS.find((x) => x.overlay === this.list[i].layer) : null, c = new THREE.Color(l?.color ?? '#e9b84c'); if (l?.night) c.lerp(new THREE.Color(l.night), this.night); return '#' + c.getHexString(); }
@@ -127,35 +127,28 @@ export class Trails {
   /** The trail under the pointer, lifted a little less than a selected one, or none. */
   hover(i: number | null) {
     if (i === this.hvId) return; this.drop(this.hv); this.hv = null; this.hvId = i;
-    if (i != null && !this.hl.has(i)) this.hv = this.raise(i, 5, 8, 0, 49);
+    if (i != null && !this.hl.has(i)) this.hv = this.raise([i], 5, 8, 0, 49);
   }
 
-  private raise(i: number, width: number, lift: number, grown: number, order: number): Raised | null {
-    const t = this.list[i], P = t ? this.ground([t]) : []; if (!P.length) return null; const r = new Raised(P, { ...this.tint(i), width, lift }, this.lift, lift, grown, order); this.scene.add(r.group); return r;
+  private raise(ids: number[], width: number, lift: number, grown: number, order: number): Raised | null {
+    const P = this.ground(ids.map((i) => this.list[i]).filter(Boolean)); if (!P.length) return null; const r = new Raised(P, { ...this.tint(ids[0]), width, lift }, this.lift, lift, grown, order); this.scene.add(r.group); return r;
   }
 
   /** How far the other trails should fade while one is pointed at or selected: 0 not at all, 1 out of sight. Eased, so sweeping the pointer over the map does not flicker. */
   fade = 0;
   /** Each frame: the lifted trails keep their size on screen, the rest fade or come back. `riding` lays the trail flat under the rider. */
   frame(dt: number, mpp: number, riding: boolean, night = 0) { this.night = night;
-    this.hv?.frame(dt, mpp, riding); for (const r of this.hl.values()) r.frame(dt, mpp, riding);
-    const to = this.hl.size ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
-    this.gl?.traverse((o: any) => { if (o.material) o.material.opacity = o.userData.a * (1 - this.fade); });
+    this.hv?.frame(dt, mpp, riding); for (const r of [...this.hl.values(), ...this.set]) r.frame(dt, mpp, riding);
+    const to = this.hl.size || this.set.length ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
     if (this.dot?.visible) { const y = this.height(this.dot.position.x, this.dot.position.z) + 3; this.dot.position.y = y + (this.hl.values().next().value?.up(y) ?? 0); this.dot.updateMatrixWorld(true); }
   }
 
-  private drop(r: Raised | THREE.Group | null) { if (!r) return; const g = r instanceof Raised ? r.group : r; this.scene.remove(g); g.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
+  private drop(r: Raised | null) { if (!r) return; const g = r.group; this.scene.remove(g); g.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
 
   /** The trails' lines on the ground, cut every 20 m so they follow it: x, y, z of each segment's two ends. */
   private ground(ts: Trail[]): number[] {
     const P: number[] = [], at = (x: number, n: number) => P.push(x, this.height(x, -n) + 3, -n);
     for (const t of ts) for (const s of t.lines) for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 20)); for (let j = 0; j < m; j++) for (const f of [j / m, (j + 1) / m]) at(s[k] + (s[k + 2] - s[k]) * f, s[k + 1] + (s[k + 3] - s[k + 1]) * f); }
     return P;
-  }
-
-  private draw(which: number[], bands: readonly (readonly [number, string, number])[], order: number): THREE.Group | null {
-    const P = this.ground(which.map((i) => this.list[i]).filter(Boolean)); if (!P.length) return null; const g = new THREE.Group(), geo = new LineSegmentsGeometry().setPositions(P);
-    for (const [w, c, a] of bands) { const m = new LineSegments2(geo, new LineMaterial({ color: new THREE.Color(c), linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = order; m.frustumCulled = false; m.userData.a = a; g.add(m); }
-    this.scene.add(g); return g;
   }
 }

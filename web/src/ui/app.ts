@@ -72,7 +72,7 @@ export class App {
   // ------------------------------------------------------------ selection
   select(s: Sel | null, fly = false) {
     if (!(s?.t === 'intent' && s.id === 'see')) this.setArea(null);
-    this.hooks.trails?.highlight(s?.t === 'trail' ? s.ids ?? [s.id] : []); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area)))) this.hooks.trails?.glow(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    this.hooks.trails?.highlight(s?.t === 'trail' ? s.ids ?? [s.id] : []); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area)))) this.hooks.trails?.light(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   /** While on, each trail clicked or tapped joins the selection (Shift-click or Cmd-click does the same at any time). */
   adding = false;
@@ -200,7 +200,7 @@ export class App {
   private setArea(n: string | null) {
     if (n === this.area) return; this.area = n; const a = CITY.places?.find((p) => p[0] === n)?.[2], T = this.hooks.trails;
     void this.en.city.pickArea(a && 'r' in a ? a : null);
-    T?.glow(a && 'trails' in a ? T.list.flatMap((t, i) => (t.sys === a.trails && T.visible(t) ? [i] : [])) : null);
+    T?.light(a && 'trails' in a ? T.list.flatMap((t, i) => (t.sys === a.trails && T.visible(t) ? [i] : [])) : null);
   }
   /** Seven days of riding weather, the weekend marked, with the best day said in words. */
   private outlook(): (Node | null)[] {
@@ -236,7 +236,7 @@ export class App {
     const V = this.view(), onScreen = (i: number) => { const c = T.center(i); if (c && V.sees(c[0], c[1])) return true; const s = T.list[i].lines[0]; return !!s && (V.sees(s[0], -s[1]) || V.sees(s[s.length - 2], -s[s.length - 1])); };
     const match = T.list.map((t, i) => ({ t, i })).filter(({ t }) => !/^Unnamed /.test(t.n) && (F.diff === 'paved' || t.kind === 'mtb' || t.kind === 'natural surface') && d(t) && l(t.km) && (!F.sys || t.sys === F.sys));
     const hits = match.filter(({ i }) => onScreen(i)).sort((a, b) => b.t.km - a.t.km);
-    T.glow(this.sel?.t === 'intent' && this.sel.id === 'trails' && (F.diff !== 'any' || F.len !== 'any' || !!F.sys) ? match.filter(({ t }) => T.visible(t)).map(({ i }) => i) : null); // with a filter chosen, the matches light up while this card is open
+    T.light(this.sel?.t === 'intent' && this.sel.id === 'trails' && (F.diff !== 'any' || F.len !== 'any' || !!F.sys) ? match.filter(({ t }) => T.visible(t)).map(({ i }) => i) : null); // with a filter chosen, the matches light up while this card is open
     const sel = h('select', { 'aria-label': 'Trail system', onchange: (e: Event) => { F.sys = (e.target as HTMLSelectElement).value; this.refreshPanel(true); } }, h('option', { value: '' }, 'Any trail system'), ...systems.map((s) => h('option', { value: s, selected: s === F.sys }, s)));
     return [chips(DIFF, F.diff, (v) => (F.diff = v)), chips(LEN, F.len, (v) => (F.len = v)), sel,
       h('p', { class: 'quiet' }, hits.length ? `${hits.length} matching trail${hits.length === 1 ? '' : 's'} in view${match.length > hits.length ? ` (${match.length} in all: zoom out or pan for the rest)` : ''}${hits.length > 20 ? ', longest first' : ''}.` : match.length ? `None in view; ${match.length} elsewhere: zoom out or pan.` : 'No trails match.'),
