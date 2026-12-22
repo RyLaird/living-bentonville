@@ -33,6 +33,8 @@ export function choices(places: MapPlace[], dist: number[], stop: number, day: n
     // lower is better: a kilometre from the trails weighs 1, and what a local says about the place can outweigh a few
     let s = dist[i] / 1000 + (open.state === 'unknown' ? 0.4 : 0) + kind * 0.3 - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road ? 1 : 0);
     if (S.id === 'before' && r.coffee) s -= 1; if ((S.id === 'during' && r.during) || (S.id === 'after' && r.after)) s -= 1.5; for (const k of ['local', 'hangout'] as const) if (r[k]) s -= 0.6; for (const k of ['singletrack', 'patio', 'rack'] as const) if (r[k]) s -= 0.3;
+    // before and during a ride people are in bike clothes; afterwards there may be time to change
+    if (r.dress) s += { bike: -0.6, clean: S.id === 'after' ? 0.5 : 2, dressy: S.id === 'after' ? 1.5 : 4 }[r.dress] ?? 0;
     out.push({ i, d: dist[i], open, s });
   });
   return out.sort((a, b) => a.s - b.s).map(({ i, d, open }) => ({ i, d, open }));

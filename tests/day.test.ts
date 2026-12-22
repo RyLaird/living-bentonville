@@ -17,5 +17,6 @@ describe('a dealt day', () => {
   const run = (ps: MapPlace[], stop = 0) => choices(ps, fromTrails(ps, trail), stop, 0, 480).map((c) => ps[c.i].n);
   it('puts the nearest first and leaves out what is shut or too far', () => expect(run([p('far', 'coffee', 9000), p('b', 'coffee', 900), p('a', 'coffee', 100), p('shut', 'coffee', 50, { text: 'Main St\n\nHours: Mo-Su 10:00-18:00' }), p('beer', 'drinks', 10)])).toEqual(['a', 'b']));
   it('lets local knowledge outweigh distance', () => expect(run([p('chain', 'coffee', 200), p('loved', 'coffee', 1800, { rate: { pick: 'favorite', coffee: true } }), p('no', 'coffee', 10, { rate: { pick: 'no' } })])).toEqual(['loved', 'chain']));
+  it('prefers somewhere fine in bike clothes', () => expect(run([p('dressy', 'food', 100, { rate: { dress: 'dressy' } }), p('clean', 'food', 100, { rate: { dress: 'clean' } }), p('kit', 'food', 900, { rate: { dress: 'bike' } })], 1)).toEqual(['kit', 'clean', 'dressy']));
   it('never deals one place twice, and leaves a gap rather than force one', () => { const c = (i: number) => ({ i, d: 0, open: { state: 'unknown' as const } }); expect(deal([[c(1)], [c(1), c(2)], [c(1), c(2)]], () => 0)).toEqual([1, 2, null]); });
 });

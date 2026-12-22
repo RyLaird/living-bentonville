@@ -13,7 +13,7 @@ import { LAYERS } from './layers.ts';
  * sprites, tip on the ground, dimmed a little after dark. The scene given is drawn over the finished picture (engine `top`).
  */
 export interface MapPlace { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; text?: string; web?: string; osm?: string; /** a bike shop or station known to rent bikes */ rent?: boolean; /** what someone local says about it, for riders (places_local.json); every part may be missing */ rate?: PlaceRate }
-export interface PlaceRate { /** "no" rules it out for riders */ pick?: 'favorite' | 'yes' | 'no'; bike?: number; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; /** a busy road to cross */ road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean }
+export interface PlaceRate { /** "no" rules it out for riders */ pick?: 'favorite' | 'yes' | 'no'; bike?: number; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; /** a busy road to cross */ road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; /** fine in bike clothes, change first, or dress up */ dress?: 'bike' | 'clean' | 'dressy' }
 export interface PlaceStyle {
   groups?: Record<string, { pin?: string }>; edge?: string; icon?: string; night?: number;
   sign?: { board?: string; edge?: string; icon?: string };
