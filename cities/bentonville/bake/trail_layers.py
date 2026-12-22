@@ -13,7 +13,7 @@ npm run bake runs this (cities/bentonville/bake.sh). Run it alone after trails_m
 then reload the page.
 Plain Python: no libraries beyond the standard ones.
 """
-import gzip, hashlib, json, math, os, sys, time
+import gzip, hashlib, json, math, os, re, sys, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 GEO = os.path.join(ROOT, '.geo', 'bentonville')
@@ -106,7 +106,49 @@ merged = load('trails_merged.geojson')
 cf = os.path.join(GEO, 'trail_climb.json')
 climb_of = json.load(open(cf, encoding='utf8')) if os.path.exists(cf) else {}  # trail id -> [climb, descent, high, low] from LiDAR
 trail_imba = {t['id']: t['properties'].get('imba', '') for t in merged}
-one_way = {}  # trail id -> True when any of its pieces is tagged one-way for bikes in OpenStreetMap
+
+# one-way trails: OpenStreetMap's tags, corrected by our own list (one_way.json)
+ONE_WAY = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'one_way.json'), encoding='utf8'))
+
+
+def listed(which, name, system):
+    """Is this trail in our own list? An entry is a name, or a name and a system."""
+    return any(name == (e if isinstance(e, str) else e['name']) and (isinstance(e, str) or e.get('system') in (None, system, LABEL_AS.get(system, system)))
+               for e in ONE_WAY.get(which, []))
+
+
+def ridden(p, cs):
+    """A piece's coordinates in the direction bikes ride it, or None when it goes both ways. The tag for bikes wins."""
+    v = p.get('oneway:bicycle') or p.get('oneway')
+    return cs if v in ('yes', 'true', '1') else cs[::-1] if v == '-1' else None
+
+
+def join_ridden(pieces):
+    """One-way pieces joined head to tail where exactly one runs into the next, so arrows space evenly along them."""
+    key = lambda c: (round(c[0], 7), round(c[1], 7))
+    into, out_of = {}, {}
+    for i, cs in enumerate(pieces):
+        out_of.setdefault(key(cs[0]), []).append(i)
+        into.setdefault(key(cs[-1]), []).append(i)
+    follows = {}
+    for k, a in into.items():
+        b = out_of.get(k, [])
+        if len(a) == 1 and len(b) == 1 and a[0] != b[0]:
+            follows[a[0]] = b[0]
+    starts, done, out = set(range(len(pieces))) - set(follows.values()), set(), []
+    for i in sorted(starts) + list(range(len(pieces))):   # the second pass picks up closed loops, which have no start
+        if i in done:
+            continue
+        line = list(pieces[i]); done.add(i)
+        while follows.get(i) is not None and follows[i] not in done:
+            i = follows[i]; done.add(i); line += pieces[i][1:]
+        out.append(line)
+    return out
+
+
+one_way = {}  # trail id -> its one-way pieces, each in the direction it is ridden
+hints = {}    # trail name -> words that suggest one-way, on trails without the tag
+HINT = re.compile(r'\b(one[- ]?way|(dh|down[- ]?hill|descent|descending)[- ]only|directional|down[- ]?hill|dh)\b', re.I)
 lines = {lid: [] for lid, *_ in LAYERS}
 km = {lid: 0.0 for lid, *_ in LAYERS}
 sys_pts = {}  # system -> [(x, n, km)] midpoints of its dirt trail pieces, for its label
@@ -118,8 +160,13 @@ for s in load('segments.geojson'):
     if not any(inside(c[0], c[1]) for c in cs):
         continue
     kind = p.get('kind', '')
-    if p.get('oneway:bicycle') in ('yes', '-1') or p.get('oneway') in ('yes', '-1'):
-        one_way[p.get('trail')] = True
+    way = ridden(p, cs)
+    if way:
+        one_way.setdefault(p.get('trail'), []).append(way)
+    else:
+        for k in ('name', 'description', 'note', 'mtb:description', 'mtb:type'):
+            if HINT.search(p.get(k, '')):
+                hints.setdefault(p.get('trail_name') or p.get('name') or s.get('id'), set()).add(f'{k}: {p[k]}')
     if kind in ('paved bike trail', 'paved path'):
         lid = 'paved'
     elif kind in ('mtb', 'natural surface'):
@@ -267,7 +314,7 @@ def layer_of(kind, imba):
     return 'paths'
 
 
-pick = []
+pick, listed_names = [], set()
 for t in merged:
     tp, g = t['properties'], t['geometry']
     parts = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']
@@ -277,9 +324,17 @@ for t in merged:
     ls = [l for l in ls if len(l) >= 4]
     if not ls:
         continue
+    name, system, paved = tp['name'], tp.get('system', ''), tp['kind'] in ('paved bike trail', 'paved path')
+    down, never = listed('down', name, system), listed('not', name, system)
+    if down or never:
+        listed_names.add(name)
+    # way: the lines bikes ride one way, in that direction; the map puts arrows on those that run downhill. Not on
+    # pavement, where a one-way bike lane needs no arrows. A trail from our own list is sent as it lies, for the map to point downhill.
+    ways = [] if never else parts if down else join_ridden(one_way.get(tp['id'], []))
+    way = [[round(v, 1) for q in simplify([fwd(c[0], c[1]) for c in cs]) for v in q] for cs in ways] if down or not paved else []
     e = {'n': tp['name'], 'kind': tp['kind'], 'km': tp['km'], 'layer': layer_of(tp['kind'], tp.get('imba', '')), 'lines': ls}
     for k, v in (('sys', LABEL_AS.get(tp.get('system', ''), tp.get('system', ''))), ('imba', tp.get('imba', '')), ('surf', tp.get('surface', '')),
-                 ('osm', (tp.get('osm_ways') or [None])[0]), ('oneway', 'yes' if one_way.get(tp['id']) else ''),
+                 ('osm', (tp.get('osm_ways') or [None])[0]), ('oneway', 'yes' if ways else ''), ('way', [l for l in way if len(l) >= 4]), ('downhill', bool(down)),
                  ('up', (climb_of.get(tp['id']) or [None])[0]), ('down', (climb_of.get(tp['id']) or [None, None])[1])):
         if v or (k in ('up', 'down') and v == 0):
             e[k] = v
@@ -287,6 +342,16 @@ for t in merged:
 body = json.dumps({'v': 1, 'trails': pick}, separators=(',', ':')).encode()
 open(os.path.join(OUT, 'o', 'trails.json.gz'), 'wb').write(gzip.compress(body, 9, mtime=0))
 print(f'clickable trails: {len(pick)}, {len(gzip.compress(body, 9)) >> 10} kB')
+print(f'one-way trails: {sum(1 for e in pick if e.get("way"))} ({sum(1 for e in pick if e.get("downhill"))} from one_way.json)')
+for w in ('down', 'not'):
+    for e in ONE_WAY.get(w, []):
+        n = e if isinstance(e, str) else e['name']
+        if n not in listed_names:
+            print(f'  one_way.json {w}: no trail named "{n}" (or not in that system)')
+if hints:
+    print('no one-way tag, but the words suggest it (check, then add to one_way.json or OpenStreetMap):')
+    for n, why in sorted(hints.items()):
+        print(f'  {n}: ' + '; '.join(sorted(why)))
 json.dump({'v': h.hexdigest()[:10], 'built': time.strftime('%Y-%m-%d'), 'overlays': meta, 'labels': labels},
           open(os.path.join(OUT, 'o', 'meta.json'), 'w'), separators=(',', ':'))
 print('trail system names: ' + ', '.join(f'{l["n"]} ({l["size"]:.0f} km)' for l in labels))
