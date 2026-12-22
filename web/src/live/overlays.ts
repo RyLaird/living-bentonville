@@ -32,6 +32,9 @@ interface Styled { core: LineMaterial; band: LineMaterial; s: Required<Pick<Over
 /** what the engine tells a styled layer each frame */
 export interface OverlayView { dist: number; night: number; /** 0 to 1: styled layers step back while one of their lines is picked out */ fade?: number }
 
+/** Test switch ?colors=easy-4f7a3a-3f6330,paved-7a5c78: try a colour (day, then night) on the layers whose id ends that way, without a bake. */
+const TRY = new Map((new URLSearchParams(location.search).get('colors') ?? '').split(',').flatMap((c) => { const m = /^([a-z]+)-([0-9a-f]{6})(?:-([0-9a-f]{6}))?$/i.exec(c); return m ? [[m[1], ['#' + m[2], '#' + (m[3] ?? m[2])]] as const] : []; }));
+
 const hex = (c: string | undefined, or: string) => new THREE.Color(c && /^#[0-9a-f]{6}$/i.test(c) ? c : or);
 
 export class Overlays {
@@ -42,7 +45,7 @@ export class Overlays {
   async load(): Promise<boolean> {
     try {
       const r = await fetch('/city/o/meta.json', { priority: 'low', cache: 'no-cache' }); if (!r.ok) return false; const m = (await r.json()) as { v: string; overlays: OverlayInfo[]; labels?: OverlayLabel[] }; this.v = m.v; this.labels = (m.labels ?? []).filter((l) => typeof l.n === 'string' && Number.isFinite(l.x) && Number.isFinite(l.north));
-      for (const o of m.overlays) { this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: o.icon === 'pin' || o.icon === 'sign' ? o.icon : 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', far: 99, note: o.note, overlay: o.id }); }
+      for (const o of m.overlays) { const c = TRY.get(o.id.split('-').pop()!); if (c && o.style) { o.color = c[0]; o.style.night = c[1]; } this.info.set(o.id, o); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on: o.on === true, icon: o.icon === 'pin' || o.icon === 'sign' ? o.icon : 'dot', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c9a23f', night: o.style?.night, far: 99, note: o.note, overlay: o.id }); }
       return m.overlays.length > 0 || this.labels.length > 0;
     } catch { return false; }
   }

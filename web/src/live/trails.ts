@@ -26,7 +26,7 @@ export function brief(t: Trail): string {
 }
 
 export class Trails {
-  list: Trail[] = []; private grid = new Map<number, number[]>(); private hl: Raised | null = null; private hv: Raised | null = null; private hvId: number | null = null; private selId: number | null = null; private stat = new Map<number, TrailStats>();
+  list: Trail[] = []; private grid = new Map<number, number[]>(); private hl = new Map<number, Raised>(); private hv: Raised | null = null; private hvId: number | null = null; private stat = new Map<number, TrailStats>();
   constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private lift: Lift = 'wall') {}
 
   async load(): Promise<boolean> {
@@ -99,11 +99,11 @@ export class Trails {
   }
   private dot: THREE.Points | null = null;
 
-  /** The selected trail, lifted off the ground in its own colour, or none. */
-  highlight(i: number | null) {
-    const had = i != null && i === this.hvId ? this.hv?.grown ?? 0 : 0; if (i === this.selId && this.hl) return;
-    this.drop(this.hl); this.hl = null; this.selId = i; if (i != null && i === this.hvId) { this.drop(this.hv); this.hv = null; this.hvId = null; }
-    this.hl = i == null ? null : this.raise(i, 6.5, 44, had, 47);
+  /** The selected trails, lifted off the ground in their own colours. The first one carries the profile's dot. */
+  highlight(ids: number[]) {
+    for (const [i, r] of this.hl) if (!ids.includes(i)) { this.drop(r); this.hl.delete(i); }
+    for (const i of ids) if (!this.hl.has(i)) { const r = this.raise(i, 6, 13, i === this.hvId ? this.hv?.grown ?? 0 : 0, 47); if (r) this.hl.set(i, r); }
+    if (this.hvId != null && ids.includes(this.hvId)) { this.drop(this.hv); this.hv = null; this.hvId = null; }
   }
 
   /** A warm glow on a set of trails (the Find a trail matches), or none. Redrawn only when the set changes. */
@@ -113,17 +113,19 @@ export class Trails {
   }
   private gl: THREE.Group | null = null; private glowKey = '';
 
-  /** The trail's own layer colour, a little stronger, and an outline that shows it up: cream round a dark colour, dark round the rest. */
+  /** The trail's colour exactly as its layer draws it now, day or night, for the line and for lists. */
+  color(i: number): string { const l = this.list[i]?.layer ? LAYERS.find((x) => x.overlay === this.list[i].layer) : null, c = new THREE.Color(l?.color ?? '#e9b84c'); if (l?.night) c.lerp(new THREE.Color(l.night), this.night); return '#' + c.getHexString(); }
+  /** The lifted line keeps the look it has at rest, only wider: the same colour (settled a little, as the layer's own see-through line is) in the same cream casing, dark at night. A dark casing would make it look brighter than its neighbours. */
   private tint(i: number): { core: string; edge: string } {
-    const t = this.list[i], l = t?.layer ? LAYERS.find((x) => x.overlay === t.layer) : null, c = new THREE.Color(l?.color ?? '#e9b84c'), q = { h: 0, s: 0, l: 0 }; c.getHSL(q, THREE.SRGBColorSpace);
-    if (q.l > 0.3 && q.l < 0.75) c.setHSL(q.h, Math.min(1, q.s * 1.4), Math.min(0.62, q.l + 0.07), THREE.SRGBColorSpace);
-    return { core: '#' + c.getHexString(), edge: q.l <= 0.3 ? '#f4efe1' : '#1f1a14' };
+    const c = new THREE.Color(this.color(i)), q = { h: 0, s: 0, l: 0 }, cream = new THREE.Color('#f4efe1'), dark = new THREE.Color('#10161c'); c.getHSL(q, THREE.SRGBColorSpace);
+    const edge = q.l > 0.75 ? dark : cream.clone().lerp(dark, this.night); return { core: '#' + c.lerp(edge, 0.04).getHexString(), edge: '#' + edge.getHexString() };
   }
+  private night = 0;
 
   /** The trail under the pointer, lifted a little less than a selected one, or none. */
   hover(i: number | null) {
     if (i === this.hvId) return; this.drop(this.hv); this.hv = null; this.hvId = i;
-    if (i != null && i !== this.selId) this.hv = this.raise(i, 5, 30, 0, 49);
+    if (i != null && !this.hl.has(i)) this.hv = this.raise(i, 5, 8, 0, 49);
   }
 
   private raise(i: number, width: number, lift: number, grown: number, order: number): Raised | null {
@@ -133,11 +135,11 @@ export class Trails {
   /** How far the other trails should fade while one is pointed at or selected: 0 not at all, 1 out of sight. Eased, so sweeping the pointer over the map does not flicker. */
   fade = 0;
   /** Each frame: the lifted trails keep their size on screen, the rest fade or come back. `riding` lays the trail flat under the rider. */
-  frame(dt: number, mpp: number, riding: boolean) {
-    this.hv?.frame(dt, mpp, riding); this.hl?.frame(dt, mpp, riding);
-    const to = this.hl ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
+  frame(dt: number, mpp: number, riding: boolean, night = 0) { this.night = night;
+    this.hv?.frame(dt, mpp, riding); for (const r of this.hl.values()) r.frame(dt, mpp, riding);
+    const to = this.hl.size ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
     this.gl?.traverse((o: any) => { if (o.material) o.material.opacity = o.userData.a * (1 - this.fade); });
-    if (this.dot?.visible) { const y = this.height(this.dot.position.x, this.dot.position.z) + 3; this.dot.position.y = y + (this.hl?.up(y) ?? 0); this.dot.updateMatrixWorld(true); }
+    if (this.dot?.visible) { const y = this.height(this.dot.position.x, this.dot.position.z) + 3; this.dot.position.y = y + (this.hl.values().next().value?.up(y) ?? 0); this.dot.updateMatrixWorld(true); }
   }
 
   private drop(r: Raised | THREE.Group | null) { if (!r) return; const g = r instanceof Raised ? r.group : r; this.scene.remove(g); g.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }

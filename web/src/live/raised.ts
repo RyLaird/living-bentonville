@@ -35,14 +35,14 @@ export class Raised {
       this.wall = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 18), 3)).setAttribute('k', new THREE.BufferAttribute(k, 1));
       const m = new THREE.Mesh(this.wall, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(look.core) } },
         vertexShader: 'attribute float k; varying float v; void main(){ v = k; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c, mix(0.18, 0.72, v)); }' }));
+        fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c, mix(0.15, 0.6, v)); }' }));
       m.renderOrder = order + 0.1; m.frustumCulled = false; this.group.add(m);
     }
-    add(this.line, look.width + 3.5, look.edge, 1, order + 0.2); add(this.line, look.width, look.core, 1, order + 0.3);
+    add(this.line, look.width + 3, look.edge, 1, order + 0.2); add(this.line, look.width, look.core, 1, order + 0.3);
   }
 
   /** How far above the ground the line is at a ground height y, in metres. */
-  up(y: number) { return this.mode === 'off' ? 0 : Math.max(0, this.at) * (this.mode === 'wall' ? 0.45 + (1.1 * this.amp * (y - this.lo)) / this.span : 1); }
+  up(y: number) { return this.mode === 'off' ? 0 : Math.max(0, this.at) * (this.mode === 'wall' ? 0.6 + (0.8 * this.amp * (y - this.lo)) / this.span : 1); }
 
   /** Each frame: grow, and keep the lift the same size on screen. `flat` lays it on the ground (while riding it). */
   frame(dt: number, mpp: number, flat: boolean) {
