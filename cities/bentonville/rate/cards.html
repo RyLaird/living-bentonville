@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:6px}
 .link+.link{margin-left:10px}
 .link:disabled{opacity:.35;cursor:default}
 #stack{position:relative;flex:1;min-height:0}
-.card{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:var(--paper);color:var(--bark);touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.card{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:var(--paper);color:var(--bark);user-select:none;-webkit-user-select:none;will-change:transform}
 .card.next{transform:scale(.96) translateY(10px);filter:brightness(.72);pointer-events:none}
 .card.go{transition:transform .26s ease-in}.card.back{transition:transform .2s ease-out}
 .map{position:relative;flex:1 1 60px;min-height:60px;max-height:320px;background:#e6dfca;overflow:hidden}
@@ -32,7 +32,7 @@ header{display:flex;align-items:center;gap:6px}
 .map text{font-family:UI,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#f4efe1;stroke-linejoin:round;fill:#5b4f43}
 .map a{position:absolute;right:10px;bottom:10px;padding:7px 12px;border-radius:99px;background:var(--bark);color:var(--paper);font-size:13px;text-decoration:none}
 .stamp{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:8px 18px;border-radius:99px;font-weight:650;font-size:17px;color:var(--paper);opacity:0;pointer-events:none;white-space:nowrap}
-.about{padding:14px 18px 16px;overflow:hidden}
+.about{padding:14px 18px 16px;min-height:0;overflow:hidden auto;scrollbar-width:thin}.map,.about{touch-action:none}/* more than fits: the words scroll, and the map still takes an up or down swipe */.long .about{touch-action:pan-y}
 h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 .sub{margin:3px 0 12px;color:var(--soft);font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -53,6 +53,7 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 #list{flex:1;min-height:0;overflow-y:auto}
 #list h2{margin:16px 0 4px;font:500 19px News,Georgia,serif}
 #list button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid #f2eee51a}
+#list .wear{margin:8px 0 12px}#list .wear button{width:auto;padding:7px 12px;border:0;box-shadow:inset 0 0 0 1px #f2eee540;font-size:13px}#list .wear button[aria-pressed=true]{box-shadow:none}
 #list small{display:block;color:var(--dim)}
 .done{height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 12px}
 .done h1{color:var(--ink)}.done p{margin:0;color:var(--dim)}.done code{display:block;padding:12px;border-radius:10px;background:#0003;box-shadow:inset 0 0 0 1px #f2eee51f;font-size:12.5px;overflow-wrap:anywhere;color:var(--ink)}
@@ -79,7 +80,8 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 </div>
 <script>
 const $ = (s, r = document) => r.querySelector(s), KEY = location.hash.slice(1), SVG = 'http://www.w3.org/2000/svg';
-const CHIPS = [['coffee', 'Great coffee', ['coffee', 'food']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
+const CHIPS = [['coffee', 'Great coffee', ['coffee']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
+const WEAR = [['bike', 'Sweaty is fine'], ['clean', 'Change first'], ['dressy', 'Dress up']];
 const GO = { yes: ['Good stop', '#3b4d31', 1, 0], no: ['Rule out', '#a4452c', -1, 0], favorite: ['Favorite', '#7a5a1c', 0, -1], skip: ['Not sure', '#4d5a60', 0, 1] };
 /** half the width of the small map in metres, closest first */
 const VIEWS = [300, 800, 2500];
@@ -130,19 +132,26 @@ function drawMap(box, p) {
   }).catch(() => {});
 }
 
+/** one of three, or none; `then` hears the new choice */
+function wearChips(now, then) {
+  const row = el('div', 'chips wear');
+  for (const [k, text] of WEAR) { const b = el('button', 'chip', text); b.dataset.wear = k; b.setAttribute('aria-pressed', k === now); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; for (const q of row.children) q.setAttribute('aria-pressed', on && q === b); then?.(on ? k : undefined); }; row.append(b); }
+  return row;
+}
 function build(p) {
   const c = el('article', 'card'), map = el('div', 'map'), about = el('div', 'about'), chips = el('div', 'chips'), facts = el('div', 'chips'), g = p.guess, r = p.rating;
   const look = el('a', '', 'Look it up'); look.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.search); look.target = '_blank'; look.rel = 'noreferrer'; look.draggable = false; map.append(look, el('div', 'stamp'));
   const z = el('div', 'zoom'), out = el('button', '', '−'), into = el('button', '', '+'); out.setAttribute('aria-label', 'Zoom out'); into.setAttribute('aria-label', 'Zoom in');
   const at = () => { out.disabled = zoom === VIEWS.length - 1; into.disabled = zoom === 0; }; out.onclick = () => { zoom++; at(); drawMap(map, p); }; into.onclick = () => { zoom--; at(); drawMap(map, p); }; at(); z.append(out, into); map.append(z);
   // once the card is on the page and has a size
-  requestAnimationFrame(() => drawMap(map, p));
+  requestAnimationFrame(() => { drawMap(map, p); c.classList.toggle('long', about.scrollHeight > about.clientHeight + 1); });
   const chip = (box, k, text, on, cls = '') => { const b = el('button', 'chip ' + cls, text); b.dataset.k = k; b.setAttribute('aria-pressed', !!on); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); box.append(b); };
-  for (const [k, text, kinds] of CHIPS) if (!kinds || kinds.includes(p.layer)) chip(chips, k, text, r[k]);
+  for (const [k, text, kinds] of CHIPS) if (!kinds || kinds.includes(p.layer) || r[k]) chip(chips, k, text, r[k]);
   chip(facts, 'singletrack', 'Singletrack close by', r.singletrack ?? g.singletrack); chip(facts, 'road', 'Busy road to cross', r.road ?? g.road, 'road');
   const more = el('div', 'more'), note = el('input'), shut = el('button', 'shut', 'It’s closed'); note.placeholder = 'Known for… (shown on the map)'; note.maxLength = 200; note.value = r.note ?? ''; note.setAttribute('aria-label', 'What it is known for, shown on the map'); shut.onclick = () => leave('closed'); more.append(note, shut);
   const where = [p.k, p.addr, `${miles(p.square)} from the square`, p.branches > 1 ? `one of ${p.branches} here` : ''].filter(Boolean).join(' · ');
-  about.append(el('h1', '', p.n), el('div', 'sub', where), chips, el('div', 'from', g.dirt == null ? 'Guessed from the map' : `Guessed from the map: singletrack is ${miles(g.dirt)} away. Tap to fix.`), facts, more);
+  about.append(el('h1', '', p.n), el('div', 'sub', where), chips, el('div', 'from', g.dirt == null ? 'Guessed from the map' : `Guessed from the map (dirt ${miles(g.dirt)} away), tap to fix`), facts, more);
+  chips.after(el('div', 'from', 'Straight off the bike?'), wearChips(r.dress));
   const t = twinsOf(p);
   if (t.length) {
     const box = el('div', 'twice'), row = el('div', 'chips'), same = [p, ...t]; box.append(el('p', '', 'Looks like one place listed twice. Which one is right?'), row);
@@ -155,6 +164,7 @@ function build(p) {
 /** what the card says now, as a rating */
 function answer(card, p, pick) {
   const r = { pick }; for (const b of card.querySelectorAll('.chip[data-k]')) { const on = b.getAttribute('aria-pressed') === 'true', k = b.dataset.k; if (on) r[k] = true; else if (k === 'singletrack' ? p.guess.singletrack != null || p.rating[k] != null : k === 'road' && (p.guess.road != null || p.rating[k] != null)) r[k] = false; }
+  const w = $('[data-wear][aria-pressed=true]', card)?.dataset.wear; if (w) r.dress = w;
   const n = $('input', card).value.trim(); if (n) r.note = n; if (p.rating.apart) r.apart = p.rating.apart; return r;
 }
 /** everything one answer saves: the rating, on the listing chosen as right, and the other listings hidden or told apart */
@@ -181,9 +191,9 @@ function render() {
 }
 function drawList() {
   const L = $('#list'); L.textContent = ''; let any = false;
-  const part = (title, ps) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); } };
+  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); if (wear) L.append(wearChips(p.rating.dress, async (dress) => { const was = { ...p.rating }; delete was.dress; try { await store([{ id: p.id, rating: dress ? { ...was, dress } : was }]); say(`${p.n} saved`); } catch (e) { render(); say(e.message, true); } })); } };
   const n = all.filter((p) => p.rating.pick && !p.rating.retire).length; if (n) L.append(el('p', '', `${n} places rated and saved on your computer.`));
-  for (const [k, t] of [['favorite', 'Favorites'], ['yes', 'Good stops'], ['no', 'Ruled out']]) part(t, all.filter((p) => p.rating.pick === k && !p.rating.retire));
+  for (const [k, t] of [['favorite', 'Favorites'], ['yes', 'Good stops'], ['no', 'Ruled out']]) part(t, all.filter((p) => p.rating.pick === k && !p.rating.retire), k !== 'no');
   const seen = new Set(); part('Listed twice, to sort out', all.filter((p) => { if (!settled(p) || p.rating.retire || seen.has(p.id)) return false; const t = twinsOf(p); for (const q of t) seen.add(q.id); return t.length; }));
   part('Not sure', all.filter((p) => unsure.has(p.id) && !settled(p)));
   part('Closed', all.filter((p) => p.rating.retire && !p.rating.same)); part('Listed twice, extra one hidden', all.filter((p) => p.rating.same));
