@@ -1,4 +1,5 @@
 {
   "osm": "https://download.geofabrik.de/north-america/us/arkansas-latest.osm.pbf",
-  "gtfs": []
+  "gtfs": [],
+  "measured": ["Crystal Bridges Museum", "The Momentary"]
 }

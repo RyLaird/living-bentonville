@@ -71,7 +71,8 @@ export class App {
   renderFeed() { if (this.feedEl.hidden) return; const items = this.feedItems(), now = this.clock.now(), key = items.map((i) => i.id + i.text).join('|') + this.hood; if (key !== this.feedKey) { const had = new Set([...this.feedEl.children].map((c) => (c as any).k)); this.feedKey = key; this.feedEl.replaceChildren(...items.map((i) => { const li = h('li', { class: i.c + (had.size && !had.has(i.id) ? ' new' : '') }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))); (li as any).k = i.id; (li as any).ts = i.t; return li; })); if (!items.length) this.feedEl.append(h('li', { class: 'quiet' }, 'Nothing notable right now.')); } else for (const li of this.feedEl.children) { const tm = li.querySelector('time'); if (tm) tm.textContent = ago(now - (li as any).ts); } }
   // ------------------------------------------------------------ selection
   select(s: Sel | null, fly = false) {
-    this.hooks.trails?.highlight(s?.t === 'trail' ? s.ids ?? [s.id] : []); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && s.id === 'trails')) this.hooks.trails?.glow(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    if (!(s?.t === 'intent' && s.id === 'see')) this.setArea(null);
+    this.hooks.trails?.highlight(s?.t === 'trail' ? s.ids ?? [s.id] : []); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area)))) this.hooks.trails?.glow(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   /** While on, each trail clicked or tapped joins the selection (Shift-click or Cmd-click does the same at any time). */
   adding = false;
@@ -188,8 +189,18 @@ export class App {
     if (id === 'trails') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.finderCard()];
     if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
     if (id === 'rent') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.rentCard()];
-    if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { onclick: () => this.en.rig.flyTo(p) }, n)))];
+    if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.areasCard()];
     return [h('h2', {}, title)];
+  }
+  /** The area picked under Explore areas, lit up on the map until another is picked, it is picked again, or the card closes. */
+  private area: string | null = null;
+  private areasCard(): Node[] {
+    return [h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { class: n === this.area ? 'lit' : '', 'aria-pressed': String(n === this.area), onclick: () => { const on = n !== this.area; this.setArea(on ? n : null); if (on) this.en.rig.flyTo(p); this.refreshPanel(true); } }, n)))];
+  }
+  private setArea(n: string | null) {
+    if (n === this.area) return; this.area = n; const a = CITY.places?.find((p) => p[0] === n)?.[2], T = this.hooks.trails;
+    void this.en.city.pickArea(a && 'r' in a ? a : null);
+    T?.glow(a && 'trails' in a ? T.list.flatMap((t, i) => (t.sys === a.trails && T.visible(t) ? [i] : [])) : null);
   }
   /** Seven days of riding weather, the weekend marked, with the best day said in words. */
   private outlook(): (Node | null)[] {
@@ -541,4 +552,4 @@ export class App {
     const [n, p] = some(VIEWS); rig.flyTo({ ...p, az: p.az! + (R() - 0.5) * 30 }, 7); this.caption(n); setTimeout(() => { if (this.ambient) rig.drift = R() < 0.5 ? 0.9 : -0.9; }, 7200);
   }
 }
-export const VIEWS: [string, Partial<Pose>][] = CITY.places ?? [];
+export const VIEWS = CITY.places ?? [];

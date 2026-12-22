@@ -98,8 +98,8 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
-    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
+      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); this.mark(t);
+    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); this.mark(t); }
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.height(t.cx, t.cz) + 20, 0), R + 150);
@@ -124,7 +124,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++;
-      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`)
+      this.decode(this.url(t))
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; });
@@ -176,6 +176,35 @@ export class City {
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
     for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+  }
+  // ---- an area of the city brought forward: its buildings are marked in their tiles, and the shader lights them (uArea)
+  private area: { boxes: [number, number, number, number][] } | null = null; private areaJob = 0; private url(t: { kind: string; tx: number; ty: number }) { return `/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`; }
+  /** Light the buildings within r metres of a point (only those named, when names are given) and quiet the rest; null for none. True when any were found. */
+  async pickArea(a: { x: number; z: number; r: number; names?: string[] } | null): Promise<boolean> {
+    const job = ++this.areaJob; this.areaOn = false; if (!a) return false;
+    const names = a.names?.map((n) => n.toLowerCase()), boxes: [number, number, number, number][] = [], jobs: Promise<void>[] = [];
+    for (let tx = Math.floor((a.x - a.r) / 1000); tx <= Math.floor((a.x + a.r) / 1000); tx++) for (let ty = Math.floor((-a.z - a.r) / 1000); ty <= Math.floor((-a.z + a.r) / 1000); ty++) {
+      if (!this.have.b?.has(`${tx}_${ty}`)) continue; const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500);
+      jobs.push(this.decode(this.url({ kind: 'b', tx, ty })).then(({ head, s }) => { const I = s.info as Int16Array; for (let k = 0; k < I.length; k += 7) {
+        const x0 = cx + I[k] / 4, z1 = cz - I[k + 1] / 4, x1 = cx + I[k + 2] / 4, z0 = cz - I[k + 3] / 4; if (Math.hypot((x0 + x1) / 2 - a.x, (z0 + z1) / 2 - a.z) > a.r) continue;
+        if (names) { const n = String(head.names?.[I[k + 6]] ?? '').toLowerCase(); if (!names.some((q) => n.includes(q))) continue; } boxes.push([x0, z0, x1, z1]);
+      } }).catch(() => { /* that tile stays unlit */ }));
+    }
+    await Promise.all(jobs); if (job !== this.areaJob) return boxes.length > 0;
+    this.area = { boxes }; await Promise.all([...this.tiles.values()].map((t) => this.mark(t))); if (job === this.areaJob) this.areaOn = boxes.length > 0; return boxes.length > 0;
+  }
+  /** whether an area is lit: uArea eases toward this */
+  areaOn = false;
+  /** Mark a tile's buildings that belong to the area. A building is a run of vertices that share one set of attributes. */
+  private async mark(t: Tile) {
+    const m = (t as any).bmesh as THREE.Mesh | undefined, A = this.area; if (!m || !A || t.state === 0) return; const half = t.kind === 'l' ? 2100 : 700, near = A.boxes.filter((b) => b[2] > t.cx - half && b[0] < t.cx + half && b[3] > t.cz - half && b[1] < t.cz + half);
+    if (!near.length) { m.geometry.deleteAttribute('hi4'); return; }
+    try {
+      const { s } = await this.decode(this.url(t)), P = s.p as Int16Array, a = new Uint32Array((s.a as Uint8Array).slice().buffer), n = a.length, hi = new Uint8Array(n * 4), tol = t.kind === 'b' ? 0.5 : 4;
+      if (this.area !== A || (t as any).bmesh !== m) return;
+      for (let i = 0; i < n; ) { let j = i, inside = 0; for (; j < n && a[j] === a[i]; j++) { const x = t.cx + P[j * 4] / 16, z = t.cz + P[j * 4 + 2] / 16; if (near.some((b) => x > b[0] - tol && x < b[2] + tol && z > b[1] - tol && z < b[3] + tol)) inside++; } if (inside > (j - i) * 0.9) for (let k = i; k < j; k++) hi[k * 4] = 255; i = j; }
+      m.geometry.setAttribute('hi4', once(new THREE.BufferAttribute(hi, 4, true)));
+    } catch { /* unlit until the next pick */ }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   // ---- the city in a chosen year. A city may bake, beside its tiles, the year of the building each vertex belongs to

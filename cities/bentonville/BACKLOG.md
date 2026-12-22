@@ -69,11 +69,13 @@ the map; OZ is for checking until its use is agreed.
 ## Explore: "I want to..." (design in progress)
 
 - [x] **"I want to..." launcher**, always visible on the left (`city.json` → `explore`): Riding weather outlook, Find a trail,
-      Eat and drink, See Bentonville; Design my ride and Where to stay shown as later. Each choice switches on what it needs
+      Eat and drink, Explore areas (was See Bentonville); Design my ride and Where to stay shown as later. Each choice switches on what it needs
       (leaving the rest) and opens its card in the side panel. "All layers" stays one step away.
 - [x] Riding weather outlook (launcher label: "Check upcoming ride weather"): 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
       Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
 - [x] Find a trail: difficulty, length and system filters; the list flies to a trail
+- [x] Explore areas: the area picked is lit on the map, its buildings in gold with the rest quieted, or its trail system's
+      trails glowing (`city.json` → `places`, the third item of each)
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
 - [ ] **Eat and drink, built around a ride day** (Eat and drink is only a small start today):
   - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time

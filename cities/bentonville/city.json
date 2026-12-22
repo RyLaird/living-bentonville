@@ -12,8 +12,8 @@
   },
   "bounds": {
     "south": 36.2557,
-    "west": -94.3900,
-    "north": 36.5000,
+    "west": -94.39,
+    "north": 36.5,
     "east": -94.0638
   },
   "air": {
@@ -46,36 +46,66 @@
         "dist": 1500,
         "az": 20,
         "tilt": 40
+      },
+      {
+        "x": 0,
+        "z": 0,
+        "r": 135
       }
     ],
     [
       "The Ledger",
       {
-        "x": -31,
-        "z": 302,
-        "dist": 420,
+        "x": -60,
+        "z": 290,
+        "dist": 560,
         "az": 30,
         "tilt": 32
+      },
+      {
+        "x": -60,
+        "z": 280,
+        "r": 160,
+        "names": [
+          "Ledger"
+        ]
       }
     ],
     [
       "Crystal Bridges",
       {
-        "x": 547,
-        "z": -1090,
-        "dist": 1400,
+        "x": 473,
+        "z": -1110,
+        "dist": 1150,
         "az": 0,
         "tilt": 38
+      },
+      {
+        "x": 473,
+        "z": -1040,
+        "r": 420,
+        "names": [
+          "Crystal Bridges",
+          "Frank Lloyd Wright House"
+        ]
       }
     ],
     [
       "The Momentary",
       {
-        "x": 430,
-        "z": 812,
-        "dist": 1200,
+        "x": 558,
+        "z": 666,
+        "dist": 720,
         "az": 20,
         "tilt": 38
+      },
+      {
+        "x": 558,
+        "z": 666,
+        "r": 150,
+        "names": [
+          "Momentary"
+        ]
       }
     ],
     [
@@ -86,6 +116,9 @@
         "dist": 2849,
         "az": 341,
         "tilt": 23
+      },
+      {
+        "trails": "Coler"
       }
     ],
     [
@@ -96,6 +129,9 @@
         "dist": 2600,
         "az": 330,
         "tilt": 36
+      },
+      {
+        "trails": "Slaughter Pen"
       }
     ],
     [
@@ -106,6 +142,9 @@
         "dist": 1299,
         "az": 244,
         "tilt": 12
+      },
+      {
+        "trails": "OZ Trails Bike Park"
       }
     ],
     [
@@ -116,6 +155,9 @@
         "dist": 4500,
         "az": 0,
         "tilt": 40
+      },
+      {
+        "trails": "Back 40"
       }
     ],
     [
@@ -149,7 +191,14 @@
     "searchHint": "Try a trail (Lor-Axe), a trail system (Coler), a coffee shop or a street.",
     "form": "Trails and places are from OpenStreetMap, buildings from open map data, the ground from USGS LiDAR. Colors, windows and trees are stylized.",
     "contribute": "Know a trail, a trailhead, a coffee stop or a patio we are missing, or something that is wrong? Most of what is here comes from OpenStreetMap, the free map anyone can edit: fix it there and it shows here after the next update. Or report it with the link under Who made this.",
-    "corner": ["\u00a9 ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps, USGS"],
+    "corner": [
+      "© ",
+      [
+        "OpenStreetMap contributors",
+        "https://www.openstreetmap.org/copyright"
+      ],
+      ", Overture Maps, USGS"
+    ],
     "more": [
       "Bentonville's trails are built and cared for by local volunteers and organizations. Ride open trails only, and stay off them when they are wet."
     ],
@@ -256,7 +305,7 @@
     },
     {
       "id": "see",
-      "label": "See Bentonville"
+      "label": "Explore areas"
     },
     {
       "id": "rent",

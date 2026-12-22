@@ -68,6 +68,7 @@ Three optional files make the bake better. Add them when you want to, and bake a
 |---|---|
 | `bake.json` → `"gtfs": [addresses]` | Transit lines drawn on the map, from each agency's static GTFS zip. Vehicles then follow them. |
 | `bake.json` → `"landmarks": [[regex, style, tint]]` | Materials for named buildings. Styles: wood, brick, brownstone, stone, concrete, glass, industrial, civic, structure, modern. |
+| `bake.json` → `"measured": [names]` | Large buildings whose roofs come from LiDAR, block by block, when the city has `hag2.npy`. For those one box cannot stand for. |
 | `areas.geojson` | Named neighborhoods as polygons with a `name`. They label the map and mark where streets are lit and built up. `bake.json` → `"dense"` can limit that to some of them. Without the file, the 2.5 km about the centre is one area named after the city. |
 
 A place with an official 3D model or LiDAR can have its own recipe instead, as `cities/<id>/bake.sh`; Boston's is the example.
@@ -139,7 +140,7 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
 
 ## 7. Words, pictures and tests
 
-- **`city.json` → `places`, `labels`, `text`**: saved views, names on the water, the search hint, credits, and who runs it.
+- **`city.json` → `places`, `labels`, `text`**: saved views (each with what to light up when picked: see `Area` in `shared/city.ts`), names on the water, the search hint, credits, and who runs it.
 - **`boot.svg`**: the skyline drawn on the loading screen. Without it there is a plain horizon.
 - **`static/media/`**: `poster.jpg`, `social.jpg` (1200×630, the link preview) and `preview.mp4`, shown where the 3D scene cannot run.
   `node tools/dev/social.mjs <still.png>` makes `social.jpg` from a screenshot, with your title and description on it.
