@@ -18,6 +18,7 @@
     "probe": "tsx server/src/probe.ts",
     "registry": "tsx tools/registry-report.ts",
     "bake": "sh tools/bake.sh",
+    "rate": "CITY=bentonville tsx cities/bentonville/rate/server.ts",
     "new-city": "node tools/new-city.mjs"
   },
   "dependencies": {

@@ -198,7 +198,7 @@ for f in raw:
     kept.setdefault((k, nm), []).append(e)
 # our own places list (places_local.json): fixes, additions and Ryan's ratings, applied over OpenStreetMap
 LOCAL = os.path.join(ROOT, 'cities', 'bentonville', 'places_local.json')
-RATE = ('bike', 'during', 'after', 'patio', 'rack')
+RATE = ('pick', 'dress', 'coffee', 'local', 'hangout', 'singletrack', 'road', 'bike', 'during', 'after', 'patio', 'rack')
 for L in (json.load(open(LOCAL, encoding='utf8')).get('places', []) if os.path.exists(LOCAL) else []):
     label = L.get('name') or L.get('match')
     if L.get('check'):
@@ -222,18 +222,26 @@ for L in (json.load(open(LOCAL, encoding='utf8')).get('places', []) if os.path.e
         if L.get('name'): e['n'], e['named'] = L['name'], True
         if L.get('what'): e['k'] = L['what']
         if L.get('web'): e['web'] = L['web']
-        e['_addr'] = L.get('addr', e['_addr']); e['_hours'] = L.get('hours', e['_hours']); e['_note'] = L.get('note', '')
+        e['_addr'] = L.get('addr', e['_addr']); e['_hours'] = L.get('hours', e['_hours']); e['_note'] = L.get('note', e.get('_note', ''))
         r = {k: L[k] for k in RATE if L.get(k) not in (None, '')}
-        if r: e['rate'] = r
+        if r: e['rate'] = {**e.get('rate', {}), **r}
         if e['_src'] == 'osm': e['_src'] = 'osm+ours'
 def card_text(e):
     lines = [v for v in (e.get('_note'), e['_addr'], e['_hours'] and 'Hours: ' + e['_hours'], e['_cuisine']) if v]
     r = e.get('rate', {})
+    # "no" (rule it out for riders) is kept for choosing stops and is not said on the card
+    best = {'favorite': 'Rider favorite', 'yes': 'Good stop for riders'}.get(r.get('pick'))
+    if best: lines.append(best)
+    known = [w for k, w in (('coffee', 'great coffee'), ('local', 'local spot'), ('hangout', 'riders hang out here'), ('singletrack', 'singletrack close by')) if r.get(k)]
+    if known: lines.append('Known for: ' + ', '.join(known))
     if r.get('bike'): lines.append(f'Bike friendly: {int(r["bike"])} of 5')
     good = [w for k, w in (('during', 'mid-ride stop'), ('after', 'after a ride')) if r.get(k)]
     have = [w for k, w in (('patio', 'patio'), ('rack', 'bike rack')) if r.get(k)]
     if good: lines.append('Good for: ' + ', '.join(good))
     if have: lines.append('Has: ' + ', '.join(have))
+    wear = {'bike': 'Come as you are, bike clothes and all', 'clean': 'Change out of your bike clothes first', 'dressy': 'A place to dress up for'}.get(r.get('dress'))
+    if wear: lines.append(wear)
+    if r.get('road'): lines.append('By bike: a busy road to cross')
     lines.append({'osm': 'Map data © OpenStreetMap contributors.', 'ours': 'Added by Ride Bentonville.',
                   'osm+ours': 'Map data © OpenStreetMap contributors, updated by Ride Bentonville.'}[e['_src']])
     return '\n\n'.join(lines)

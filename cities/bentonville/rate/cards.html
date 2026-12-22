@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rate places for riders</title>
+<style>
+@font-face{font-family:UI;src:url(/ui.woff2) format('woff2');font-weight:400 700}
+@font-face{font-family:News;src:url(/serif.woff2) format('woff2');font-weight:500}
+:root{--night:#15191e;--ink:#f2eee5;--dim:#f2eee5a8;--paper:#f4efe1;--bark:#2a211b;--soft:#6d6052;--rule:#2a211b26;--ride:#3b4d31;--brick:#a4452c;--gold:#e9c98c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--night);color:var(--ink);font:15px/1.4 UI,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#app{height:100dvh;max-width:480px;margin:auto;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:6px}
+.tab{padding:9px 13px;border-radius:99px;color:var(--dim)}
+.tab[aria-pressed=true]{background:#f2eee51c;color:var(--ink);font-weight:600}
+.link{color:var(--gold);padding:9px 4px;margin-left:auto}
+.link+.link{margin-left:10px}
+.link:disabled{opacity:.35;cursor:default}
+#stack{position:relative;flex:1;min-height:0}
+.card{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:var(--paper);color:var(--bark);user-select:none;-webkit-user-select:none;will-change:transform}
+.card.next{transform:scale(.96) translateY(10px);filter:brightness(.72);pointer-events:none}
+.card.go{transition:transform .26s ease-in}.card.back{transition:transform .2s ease-out}
+.map{position:relative;flex:1 1 60px;min-height:60px;max-height:320px;background:#e6dfca;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .zoom{position:absolute;left:10px;bottom:10px;display:flex;border-radius:99px;background:var(--bark);color:var(--paper)}.zoom button{width:38px;height:34px;font-size:19px;line-height:1}.zoom button:disabled{opacity:.35}
+.map text{font-family:UI,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#f4efe1;stroke-linejoin:round;fill:#5b4f43}
+.map a{position:absolute;right:10px;bottom:10px;padding:7px 12px;border-radius:99px;background:var(--bark);color:var(--paper);font-size:13px;text-decoration:none}
+.stamp{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:8px 18px;border-radius:99px;font-weight:650;font-size:17px;color:var(--paper);opacity:0;pointer-events:none;white-space:nowrap}
+.about{padding:14px 18px 16px;min-height:0;overflow:hidden auto;scrollbar-width:thin}.map,.about{touch-action:none}/* more than fits: the words scroll, and the map still takes an up or down swipe */.long .about{touch-action:pan-y}
+h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
+.sub{margin:3px 0 12px;color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{padding:8px 12px;border-radius:99px;box-shadow:inset 0 0 0 1px #2a211b40;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ride);color:var(--paper);box-shadow:none}
+.chip.road[aria-pressed=true]{background:var(--brick)}
+.from{margin:12px 0 7px;padding-top:11px;border-top:1px solid var(--rule);font-size:13px;color:var(--soft)}
+.twice{margin:0 0 12px;padding:10px 12px 12px;border-radius:12px;background:#e9c98c66;font-size:14px}.twice p{margin:0 0 8px}
+.more{display:flex;gap:14px;align-items:center;margin-top:12px}
+.more input{flex:1;min-width:0;padding:7px 0;border-bottom:1px solid #2a211b40;border-radius:0;font-size:16px;user-select:text;-webkit-user-select:text}
+.more input::placeholder{color:#6d6052}
+.more input:focus{outline:0;border-color:var(--bark)}
+.shut{color:var(--brick);font-size:14px;padding:8px 0}
+.verdict{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.verdict button{padding:12px 4px;border-radius:13px;background:#f2eee517;font-weight:600;font-size:14px;line-height:1.2;text-align:center}
+.verdict small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--dim)}
+.verdict .yes{background:var(--ride)}.verdict .fav{background:var(--gold);color:var(--bark)}.verdict .fav small{color:#2a211bb0}
+#list{flex:1;min-height:0;overflow-y:auto}
+#list h2{margin:16px 0 4px;font:500 19px News,Georgia,serif}
+#list button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid #f2eee51a}
+#list .wear{margin:8px 0 12px}#list .wear button{width:auto;padding:7px 12px;border:0;box-shadow:inset 0 0 0 1px #f2eee540;font-size:13px}#list .wear button[aria-pressed=true]{box-shadow:none}
+#list small{display:block;color:var(--dim)}
+.done{height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 12px}
+.done h1{color:var(--ink)}.done p{margin:0;color:var(--dim)}.done code{display:block;padding:12px;border-radius:10px;background:#0003;box-shadow:inset 0 0 0 1px #f2eee51f;font-size:12.5px;overflow-wrap:anywhere;color:var(--ink)}
+#say{min-height:20px;font-size:13px;color:var(--dim);text-align:center}#say.bad{color:#f0a48f}
+@media(max-height:720px){h1{font-size:23px}.chip{padding:6px 10px;font-size:13px}.sub{margin-bottom:9px}.about{padding:11px 16px 12px}#app{gap:8px}.from{margin-top:9px;padding-top:8px}.more{margin-top:6px}.verdict button{padding:9px 4px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="tab" data-kind="coffee">Coffee</button><button class="tab" data-kind="drinks">Drinks</button><button class="tab" data-kind="food">Food</button>
+    <button class="link" id="undo" disabled>Undo</button><button class="link" id="show">Rated</button>
+  </header>
+  <main id="stack"></main>
+  <div id="list" hidden></div>
+  <div id="say" role="status"></div>
+  <div class="verdict" id="verdict">
+    <button data-go="no">Rule out<small>swipe left</small></button>
+    <button data-go="skip">Not sure<small>swipe down</small></button>
+    <button data-go="favorite" class="fav">Favorite<small>swipe up</small></button>
+    <button data-go="yes" class="yes">Good stop<small>swipe right</small></button>
+  </div>
+</div>
+<script>
+const $ = (s, r = document) => r.querySelector(s), KEY = location.hash.slice(1), SVG = 'http://www.w3.org/2000/svg';
+const CHIPS = [['coffee', 'Great coffee', ['coffee']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
+const WEAR = [['bike', 'Sweaty is fine'], ['clean', 'Change first'], ['dressy', 'Dress up']];
+const GO = { yes: ['Good stop', '#3b4d31', 1, 0], no: ['Rule out', '#a4452c', -1, 0], favorite: ['Favorite', '#7a5a1c', 0, -1], skip: ['Not sure', '#4d5a60', 0, 1] };
+/** half the width of the small map in metres, closest first */
+const VIEWS = [300, 800, 2500];
+let all = [], zoom = 0, kind = 'coffee', queue = [], cur = null, past = [], busy = false, listing = false;
+const maps = new Map(), byId = (id) => all.find((p) => p.id === id);
+// places passed over with Not sure, kept in this browser so they do not come round again until asked for
+const unsure = new Set(JSON.parse(localStorage.getItem('unsure') || '[]')), keepUnsure = () => localStorage.setItem('unsure', JSON.stringify([...unsure]));
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const say = (t = '', bad = false) => { $('#say').textContent = t; $('#say').className = bad ? 'bad' : ''; };
+async function call(path, body) {
+  let r; try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-key': KEY, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); } catch { throw new Error('Can’t reach your computer. Check that npm run rate is still running.'); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'That didn’t work.'); return d;
+}
+const mapOf = (p, view) => { const k = p.id + view; if (!maps.has(k)) { const m = call(`/map?id=${encodeURIComponent(p.id)}&view=${view}`); m.catch(() => maps.delete(k)); maps.set(k, m); } return maps.get(k); };
+const miles = (m) => (m < 160 ? `${Math.round(m * 3.281 / 50) * 50 || 50} ft` : `${(m / 1609.34).toFixed(1)} mi`);
+const settled = (p) => p.rating.pick || p.rating.retire;
+/** places that look like this one and have not been sorted out */
+const twinsOf = (p) => p.twins.map(byId).filter((q) => q && !q.rating.retire && !p.rating.apart?.includes(q.id) && !q.rating.apart?.includes(p.id));
+/** what is left to rate: one card for a place listed twice */
+function todo(k = kind) {
+  const out = [], shown = new Set();
+  for (const p of all) { if (p.layer !== k || settled(p) || unsure.has(p.id) || shown.has(p.id)) continue; const t = twinsOf(p); if (t.some((q) => settled(q) || unsure.has(q.id))) continue; out.push(p); for (const q of t) shown.add(q.id); }
+  return out;
+}
+
+function drawMap(box, p) {
+  const s = document.createElementNS(SVG, 'svg'), view = VIEWS[zoom]; $('svg', box)?.remove(); s.setAttribute('aria-hidden', 'true'); box.prepend(s);
+  const add = (tag, a, text) => { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; s.append(e); };
+  mapOf(p, view).then((m) => {
+    // drawn in screen pixels, so lines and words keep their size at every zoom
+    const W = box.clientWidth, H = box.clientHeight, f = W / 2 / view; s.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`);
+    const path = (ls) => ls.map(({ l }) => { let d = ''; for (let i = 0; i < l.length; i += 2) d += (i ? 'L' : 'M') + (l[i] * f).toFixed(1) + ' ' + (-l[i + 1] * f).toFixed(1); return d; }).join('');
+    const line = (ls, stroke, w) => add('path', { d: path(ls), fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const near = zoom === 0, small = m.streets.filter((r) => r.c >= 4), big = m.streets.filter((r) => r.c < 4), pave = m.trails.filter((t) => !t.dirt), dirt = m.trails.filter((t) => t.dirt);
+    line(small, '#cbbfa4', near ? 8 : 3); line(small, '#fffdf6', near ? 6 : 1.8); line(big, '#a8906a', near ? 13 : 6); line(big, '#ffe2a6', near ? 10 : 4);
+    line(pave, '#8a7fa8', near ? 3.5 : 2.2); line(dirt, '#a4452c', near ? 3.5 : 2.2);
+    // words, the most useful first; one that would touch another is left out
+    const taken = [[-15, -15, 15, 15], [W / 2 - 108, H / 2 - 48, W / 2, H / 2], [-W / 2, H / 2 - 50, -W / 2 + 92, H / 2]];
+    const word = (t, x, y, size, turn = 0, fill) => {
+      const w = t.length * size * 0.54 + 6, h = size + 4, c = Math.abs(Math.cos(turn)), n = Math.abs(Math.sin(turn)), bw = (w * c + h * n) / 2, bh = (w * n + h * c) / 2, r = [x - bw, y - bh, x + bw, y + bh];
+      if (r[0] < -W / 2 || r[2] > W / 2 || r[1] < -H / 2 || r[3] > H / 2 || taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
+      taken.push(r); add('text', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(turn * 180 / Math.PI).toFixed(1)})`, 'font-size': size, 'stroke-width': 3.5, ...(fill ? { style: `fill:${fill}` } : {}) }, t); return true;
+    };
+    const along = (ls, size, fill) => { const done = new Set(), spots = []; for (const { n, l } of ls) if (n) for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2 * f, y = -(l[i + 1] + l[i + 3]) / 2 * f, dx = (l[i + 2] - l[i]) * f, dy = -(l[i + 3] - l[i + 1]) * f; let turn = Math.atan2(dy, dx); if (turn > Math.PI / 2) turn -= Math.PI; if (turn < -Math.PI / 2) turn += Math.PI; spots.push({ n, x, y, turn, d: Math.hypot(x, y) - Math.min(90, Math.hypot(dx, dy)) }); } for (const q of spots.sort((a, b) => a.d - b.d)) if (!done.has(q.n) && word(q.n, q.x, q.y, size, q.turn, fill)) done.add(q.n); };
+    along(big, 11.5); if (near) along(small, 11); along(dirt.filter((t) => t.n.length > 2), 11, '#8c3520'); if (near) for (const q of m.places) { const x = q.x * f, y = -q.north * f; if (word(q.n, x, y - 11, 10.5, 0, '#3b4d31')) add('circle', { cx: x, cy: y, r: 3, fill: '#3b4d31' }); }
+    add('circle', { r: 9, fill: '#2a211b', stroke: '#f4efe1', 'stroke-width': 3 });
+  }).catch(() => {});
+}
+
+/** one of three, or none; `then` hears the new choice */
+function wearChips(now, then) {
+  const row = el('div', 'chips wear');
+  for (const [k, text] of WEAR) { const b = el('button', 'chip', text); b.dataset.wear = k; b.setAttribute('aria-pressed', k === now); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; for (const q of row.children) q.setAttribute('aria-pressed', on && q === b); then?.(on ? k : undefined); }; row.append(b); }
+  return row;
+}
+function build(p) {
+  const c = el('article', 'card'), map = el('div', 'map'), about = el('div', 'about'), chips = el('div', 'chips'), facts = el('div', 'chips'), g = p.guess, r = p.rating;
+  const look = el('a', '', 'Look it up'); look.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.search); look.target = '_blank'; look.rel = 'noreferrer'; look.draggable = false; map.append(look, el('div', 'stamp'));
+  const z = el('div', 'zoom'), out = el('button', '', '−'), into = el('button', '', '+'); out.setAttribute('aria-label', 'Zoom out'); into.setAttribute('aria-label', 'Zoom in');
+  const at = () => { out.disabled = zoom === VIEWS.length - 1; into.disabled = zoom === 0; }; out.onclick = () => { zoom++; at(); drawMap(map, p); }; into.onclick = () => { zoom--; at(); drawMap(map, p); }; at(); z.append(out, into); map.append(z);
+  // once the card is on the page and has a size
+  requestAnimationFrame(() => { drawMap(map, p); c.classList.toggle('long', about.scrollHeight > about.clientHeight + 1); });
+  const chip = (box, k, text, on, cls = '') => { const b = el('button', 'chip ' + cls, text); b.dataset.k = k; b.setAttribute('aria-pressed', !!on); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); box.append(b); };
+  for (const [k, text, kinds] of CHIPS) if (!kinds || kinds.includes(p.layer) || r[k]) chip(chips, k, text, r[k]);
+  chip(facts, 'singletrack', 'Singletrack close by', r.singletrack ?? g.singletrack); chip(facts, 'road', 'Busy road to cross', r.road ?? g.road, 'road');
+  const more = el('div', 'more'), note = el('input'), shut = el('button', 'shut', 'It’s closed'); note.placeholder = 'Known for… (shown on the map)'; note.maxLength = 200; note.value = r.note ?? ''; note.setAttribute('aria-label', 'What it is known for, shown on the map'); shut.onclick = () => leave('closed'); more.append(note, shut);
+  const where = [p.k, p.addr, `${miles(p.square)} from the square`, p.branches > 1 ? `one of ${p.branches} here` : ''].filter(Boolean).join(' · ');
+  about.append(el('h1', '', p.n), el('div', 'sub', where), chips, el('div', 'from', g.dirt == null ? 'Guessed from the map' : `Guessed from the map (dirt ${miles(g.dirt)} away), tap to fix`), facts, more);
+  chips.after(el('div', 'from', 'Straight off the bike?'), wearChips(r.dress));
+  const t = twinsOf(p);
+  if (t.length) {
+    const box = el('div', 'twice'), row = el('div', 'chips'), same = [p, ...t]; box.append(el('p', '', 'Looks like one place listed twice. Which one is right?'), row);
+    const one = (id, text) => { const b = el('button', 'chip', text); b.dataset.one = id; b.setAttribute('aria-pressed', id === p.id); b.onclick = () => { for (const q of row.children) q.setAttribute('aria-pressed', q === b); }; row.append(b); };
+    for (const q of same) one(q.id, same.some((o) => o !== q && o.n === q.n) ? `${q.n} (${q.addr || q.k})` : q.n); one('', 'Different places');
+    chips.before(box);
+  }
+  c.append(map, about); return c;
+}
+/** what the card says now, as a rating */
+function answer(card, p, pick) {
+  const r = { pick }; for (const b of card.querySelectorAll('.chip[data-k]')) { const on = b.getAttribute('aria-pressed') === 'true', k = b.dataset.k; if (on) r[k] = true; else if (k === 'singletrack' ? p.guess.singletrack != null || p.rating[k] != null : k === 'road' && (p.guess.road != null || p.rating[k] != null)) r[k] = false; }
+  const w = $('[data-wear][aria-pressed=true]', card)?.dataset.wear; if (w) r.dress = w;
+  const n = $('input', card).value.trim(); if (n) r.note = n; if (p.rating.apart) r.apart = p.rating.apart; return r;
+}
+/** everything one answer saves: the rating, on the listing chosen as right, and the other listings hidden or told apart */
+function changes(card, p, r) {
+  const one = $('[data-one][aria-pressed=true]', card)?.dataset.one, t = twinsOf(p); if (one === undefined || !t.length) return [{ id: p.id, rating: r }];
+  if (!one) return [{ id: p.id, rating: { ...r, apart: [...(r.apart ?? []), ...t.map((q) => q.id)] } }];
+  return [{ id: one, rating: r }, ...[p, ...t].filter((q) => q.id !== one).map((q) => ({ id: q.id, rating: { retire: true, same: one } }))];
+}
+
+function render() {
+  for (const t of document.querySelectorAll('.tab')) { t.setAttribute('aria-pressed', t.dataset.kind === kind && !listing); }
+  $('#undo').disabled = !past.length || listing; $('#show').textContent = listing ? 'Cards' : 'Rated'; $('#stack').hidden = $('#verdict').hidden = listing; $('#list').hidden = !listing;
+  const s = $('#stack'); s.textContent = ''; cur = queue[0] ?? null;
+  if (listing) return drawList();
+  $('#verdict').hidden = !cur;
+  if (!cur) {
+    const d = el('div', 'done'), n = all.filter((p) => p.layer === kind && p.rating.pick).length, left = all.filter((p) => p.layer === kind && unsure.has(p.id) && !settled(p));
+    d.append(el('h1', '', n ? `That’s every ${kind === 'coffee' ? 'coffee place' : kind === 'drinks' ? 'bar and brewery' : 'food place'}.` : 'Nothing left to rate here.'));
+    if (left.length) { const b = el('button', 'tab', `Go through the ${left.length} you weren’t sure about`); b.setAttribute('aria-pressed', true); b.onclick = () => { for (const p of left) unsure.delete(p.id); keepUnsure(); queue = todo(); render(); }; d.append(b); }
+    d.append(el('p', '', 'Pick another kind above, or put your ratings on the map by running this on your computer:'), el('code', '', '.geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py')); s.append(d); say(); return;
+  }
+  if (queue[1]) { const n = build(queue[1]); n.classList.add('next'); n.inert = true; s.append(n); }
+  const c = build(cur); s.append(c); drag(c); const n = all.filter((p) => p.layer === kind && p.rating.pick && !p.rating.retire).length; say(`${n} rated, ${queue.length} left`);
+}
+function drawList() {
+  const L = $('#list'); L.textContent = ''; let any = false;
+  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); if (wear) L.append(wearChips(p.rating.dress, async (dress) => { const was = { ...p.rating }; delete was.dress; try { await store([{ id: p.id, rating: dress ? { ...was, dress } : was }]); say(`${p.n} saved`); } catch (e) { render(); say(e.message, true); } })); } };
+  const n = all.filter((p) => p.rating.pick && !p.rating.retire).length; if (n) L.append(el('p', '', `${n} places rated and saved on your computer.`));
+  for (const [k, t] of [['favorite', 'Favorites'], ['yes', 'Good stops'], ['no', 'Ruled out']]) part(t, all.filter((p) => p.rating.pick === k && !p.rating.retire), k !== 'no');
+  const seen = new Set(); part('Listed twice, to sort out', all.filter((p) => { if (!settled(p) || p.rating.retire || seen.has(p.id)) return false; const t = twinsOf(p); for (const q of t) seen.add(q.id); return t.length; }));
+  part('Not sure', all.filter((p) => unsure.has(p.id) && !settled(p)));
+  part('Closed', all.filter((p) => p.rating.retire && !p.rating.same)); part('Listed twice, extra one hidden', all.filter((p) => p.rating.same));
+  if (!any) L.append(el('p', '', 'Nothing rated yet.')); say(any ? 'Tap a place to change it' : '');
+}
+
+/** save, and believe only what the file then says */
+async function store(set) { const d = await call('/save', { set }); for (const r of d.ratings) byId(r.id).rating = r.rating; }
+async function leave(how) {
+  if (busy || !cur || listing) return; busy = true;
+  const p = cur, card = $('#stack').lastElementChild, set = how === 'skip' ? [] : changes(card, p, how === 'closed' ? { ...p.rating, note: p.rating.note ?? 'Closed.', retire: true } : answer(card, p, how)), [, , dx, dy] = GO[how] ?? GO.no;
+  const before = set.map(({ id }) => ({ id, rating: byId(id).rating })), was = unsure.has(p.id);
+  document.activeElement?.blur?.(); stamp(card, GO[how] ? how : 'no', 1, how === 'closed' ? 'Closed' : ''); card.classList.add('go'); card.style.transform = `translate(${dx * 130}%,${dy * 130}%) rotate(${dx * 14}deg)`;
+  try {
+    await Promise.all([set.length && store(set), new Promise((f) => setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 240))]);
+    if (how === 'skip') unsure.add(p.id); else unsure.delete(p.id); keepUnsure(); past.push({ p, before, was }); queue = todo(); busy = false; render();
+  } catch (e) { card.classList.remove('go'); card.classList.add('back'); card.style.transform = ''; stamp(card, 'no', 0); busy = false; say(e.message, true); }
+}
+async function undo() {
+  if (busy || !past.length || listing) return; busy = true; const { p, before, was } = past[past.length - 1];
+  try { if (before.length) await store(before); if (was) unsure.add(p.id); else unsure.delete(p.id); keepUnsure(); past.pop(); kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; busy = false; render(); } catch (e) { busy = false; say(e.message, true); }
+}
+function stamp(card, how, k, text) { const s = $('.stamp', card), g = GO[how]; s.textContent = text || g[0]; s.style.background = g[1]; s.style.opacity = k; }
+
+/** which way a drag is going, once it is far enough to mean it */
+const heading = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'yes' : 'no') : dy < 0 ? 'favorite' : 'skip');
+function drag(c) {
+  let at = null, moved = false;
+  c.addEventListener('pointerdown', (e) => { if (e.button || busy || e.target.closest('input')) return; at = [e.clientX, e.clientY, e.pointerId]; moved = false; });
+  c.addEventListener('pointermove', (e) => {
+    if (!at || e.pointerId !== at[2] || busy) return; const dx = e.clientX - at[0], dy = e.clientY - at[1], d = Math.hypot(dx, dy); if (!moved && d < 9) return;
+    if (!moved) { moved = true; c.setPointerCapture(at[2]); c.classList.remove('back'); } c.style.transform = `translate(${dx}px,${dy}px) rotate(${dx / 26}deg)`; stamp(c, heading(dx, dy), Math.min(1, d / 95));
+  });
+  const end = (e) => { if (!at || e.pointerId !== at[2]) return; const dx = e.clientX - at[0], dy = e.clientY - at[1]; at = null; if (!moved) return; if (e.type === 'pointerup' && Math.hypot(dx, dy) > 95) leave(heading(dx, dy)); else { c.classList.add('back'); c.style.transform = ''; stamp(c, 'no', 0); } };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  // a drag that starts on a chip or the link must not press it
+  c.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+}
+
+for (const t of document.querySelectorAll('.tab')) t.onclick = () => { if (busy) return; listing = false; kind = t.dataset.kind; queue = todo(); render(); };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => leave(b.dataset.go);
+$('#undo').onclick = undo; $('#show').onclick = () => { if (busy) return; listing = !listing; queue = todo(); render(); };
+addEventListener('keydown', (e) => { if (e.target.closest?.('input')) { if (e.key === 'Enter') e.target.blur(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; const how = { ArrowRight: 'yes', ArrowLeft: 'no', ArrowUp: 'favorite', ArrowDown: 'skip' }[e.key]; if (how && !listing) { e.preventDefault(); leave(how); } else if (e.key === 'z') undo(); });
+call('/deck').then((d) => { all = d.places; queue = todo(); render(); }).catch((e) => { $('#verdict').hidden = true; say(e.message, true); });
+</script>
+</body>
+</html>
