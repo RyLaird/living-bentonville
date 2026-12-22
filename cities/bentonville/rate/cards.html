@@ -53,7 +53,7 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 #list{flex:1;min-height:0;overflow-y:auto}
 #list h2{margin:16px 0 4px;font:500 19px News,Georgia,serif}
 #list button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid #f2eee51a}
-#list .wear{margin:8px 0 12px}#list .wear button{width:auto;padding:7px 12px;border:0;box-shadow:inset 0 0 0 1px #f2eee540;font-size:13px}#list .wear button[aria-pressed=true]{box-shadow:none}
+#list .wear{margin:0 0 8px}#list .wear button{width:auto;padding:7px 12px;border:0;box-shadow:inset 0 0 0 1px #f2eee540;font-size:13px}#list .wear button[aria-pressed=true]{box-shadow:none}
 #list small{display:block;color:var(--dim)}
 .done{height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 12px}
 .done h1{color:var(--ink)}.done p{margin:0;color:var(--dim)}.done code{display:block;padding:12px;border-radius:10px;background:#0003;box-shadow:inset 0 0 0 1px #f2eee51f;font-size:12.5px;overflow-wrap:anywhere;color:var(--ink)}
@@ -80,12 +80,13 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 </div>
 <script>
 const $ = (s, r = document) => r.querySelector(s), KEY = location.hash.slice(1), SVG = 'http://www.w3.org/2000/svg';
-const CHIPS = [['coffee', 'Great coffee', ['coffee']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
+const CHIPS = [['ride', 'Easy to ride to'], ['coffee', 'Great coffee', ['coffee']], ['local', 'Local spot'], ['hangout', 'Riders hang out here'], ['during', 'Good mid-ride'], ['after', 'Good after a ride'], ['patio', 'Patio'], ['rack', 'Bike rack']];
+const POURS = [['beer', 'Beer'], ['wine', 'Wine'], ['cocktails', 'Cocktails']], pours = (p) => p.layer !== 'coffee' || p.rating.serves;
 const WEAR = [['bike', 'Sweaty is fine'], ['clean', 'Change first'], ['dressy', 'Dress up']];
 const GO = { yes: ['Good stop', '#3b4d31', 1, 0], no: ['Rule out', '#a4452c', -1, 0], favorite: ['Favorite', '#7a5a1c', 0, -1], skip: ['Not sure', '#4d5a60', 0, 1] };
 /** half the width of the small map in metres, closest first */
 const VIEWS = [300, 800, 2500];
-let all = [], zoom = 0, kind = 'coffee', queue = [], cur = null, past = [], busy = false, listing = false;
+let all = [], zoom = 0, kind = 'coffee', queue = [], cur = null, past = [], lane = Promise.resolve(), busy = false, listing = false;
 const maps = new Map(), byId = (id) => all.find((p) => p.id === id);
 // places passed over with Not sure, kept in this browser so they do not come round again until asked for
 const unsure = new Set(JSON.parse(localStorage.getItem('unsure') || '[]')), keepUnsure = () => localStorage.setItem('unsure', JSON.stringify([...unsure]));
@@ -138,6 +139,13 @@ function wearChips(now, then) {
   for (const [k, text] of WEAR) { const b = el('button', 'chip', text); b.dataset.wear = k; b.setAttribute('aria-pressed', k === now); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; for (const q of row.children) q.setAttribute('aria-pressed', on && q === b); then?.(on ? k : undefined); }; row.append(b); }
   return row;
 }
+/** any of beer, wine and cocktails; `then` hears the new list */
+function pourChips(now = [], then) {
+  const row = el('div', 'chips wear');
+  for (const [k, text] of POURS) { const b = el('button', 'chip', text); b.dataset.pour = k; b.setAttribute('aria-pressed', now.includes(k)); b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); then?.(poured(row)); }; row.append(b); }
+  return row;
+}
+const poured = (box) => [...box.querySelectorAll('[data-pour][aria-pressed=true]')].map((b) => b.dataset.pour);
 function build(p) {
   const c = el('article', 'card'), map = el('div', 'map'), about = el('div', 'about'), chips = el('div', 'chips'), facts = el('div', 'chips'), g = p.guess, r = p.rating;
   const look = el('a', '', 'Look it up'); look.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.search); look.target = '_blank'; look.rel = 'noreferrer'; look.draggable = false; map.append(look, el('div', 'stamp'));
@@ -151,7 +159,7 @@ function build(p) {
   const more = el('div', 'more'), note = el('input'), shut = el('button', 'shut', 'It’s closed'); note.placeholder = 'Known for… (shown on the map)'; note.maxLength = 200; note.value = r.note ?? ''; note.setAttribute('aria-label', 'What it is known for, shown on the map'); shut.onclick = () => leave('closed'); more.append(note, shut);
   const where = [p.k, p.addr, `${miles(p.square)} from the square`, p.branches > 1 ? `one of ${p.branches} here` : ''].filter(Boolean).join(' · ');
   about.append(el('h1', '', p.n), el('div', 'sub', where), chips, el('div', 'from', g.dirt == null ? 'Guessed from the map' : `Guessed from the map (dirt ${miles(g.dirt)} away), tap to fix`), facts, more);
-  chips.after(el('div', 'from', 'Straight off the bike?'), wearChips(r.dress));
+  chips.after(...(pours(p) ? [el('div', 'from', 'Drinks they serve'), pourChips(r.serves)] : []), el('div', 'from', 'Straight off the bike?'), wearChips(r.dress));
   const t = twinsOf(p);
   if (t.length) {
     const box = el('div', 'twice'), row = el('div', 'chips'), same = [p, ...t]; box.append(el('p', '', 'Looks like one place listed twice. Which one is right?'), row);
@@ -164,7 +172,7 @@ function build(p) {
 /** what the card says now, as a rating */
 function answer(card, p, pick) {
   const r = { pick }; for (const b of card.querySelectorAll('.chip[data-k]')) { const on = b.getAttribute('aria-pressed') === 'true', k = b.dataset.k; if (on) r[k] = true; else if (k === 'singletrack' ? p.guess.singletrack != null || p.rating[k] != null : k === 'road' && (p.guess.road != null || p.rating[k] != null)) r[k] = false; }
-  const w = $('[data-wear][aria-pressed=true]', card)?.dataset.wear; if (w) r.dress = w;
+  const w = $('[data-wear][aria-pressed=true]', card)?.dataset.wear; if (w) r.dress = w; const s = poured(card); if (s.length) r.serves = s;
   const n = $('input', card).value.trim(); if (n) r.note = n; if (p.rating.apart) r.apart = p.rating.apart; return r;
 }
 /** everything one answer saves: the rating, on the listing chosen as right, and the other listings hidden or told apart */
@@ -191,8 +199,13 @@ function render() {
 }
 function drawList() {
   const L = $('#list'); L.textContent = ''; let any = false;
-  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); if (wear) L.append(wearChips(p.rating.dress, async (dress) => { const was = { ...p.rating }; delete was.dress; try { await store([{ id: p.id, rating: dress ? { ...was, dress } : was }]); say(`${p.n} saved`); } catch (e) { render(); say(e.message, true); } })); } };
-  const n = all.filter((p) => p.rating.pick && !p.rating.retire).length; if (n) L.append(el('p', '', `${n} places rated and saved on your computer.`));
+  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); if (wear) {
+      // each tap builds on the last one saved, so quick taps do not undo each other
+      const put = (change) => { lane = lane.then(async () => { try { await store([{ id: p.id, rating: { ...p.rating, ...change } }]); say(`${p.n} saved`); } catch (e) { if (listing) render(); say(e.message, true); } }); };
+      const ride = el('button', 'chip', 'Easy to ride to'), more = el('div', 'chips wear'); ride.setAttribute('aria-pressed', !!p.rating.ride); ride.onclick = () => { const on = ride.getAttribute('aria-pressed') !== 'true'; ride.setAttribute('aria-pressed', on); put({ ride: on }); }; more.append(ride);
+      L.append(more); if (pours(p)) L.append(pourChips(p.rating.serves, (serves) => put({ serves }))); L.append(wearChips(p.rating.dress, (dress) => put({ dress })));
+    } } };
+  const n = all.filter((p) => p.rating.pick && !p.rating.retire).length; if (n) L.append(el('p', '', `${n} ${n === 1 ? "place" : "places"} rated and saved on your computer.`));
   for (const [k, t] of [['favorite', 'Favorites'], ['yes', 'Good stops'], ['no', 'Ruled out']]) part(t, all.filter((p) => p.rating.pick === k && !p.rating.retire), k !== 'no');
   const seen = new Set(); part('Listed twice, to sort out', all.filter((p) => { if (!settled(p) || p.rating.retire || seen.has(p.id)) return false; const t = twinsOf(p); for (const q of t) seen.add(q.id); return t.length; }));
   part('Not sure', all.filter((p) => unsure.has(p.id) && !settled(p)));

@@ -5,7 +5,8 @@
 export type Pick = 'favorite' | 'yes' | 'no';
 /** what you can show up in: sweaty in bike clothes, changed into something clean, or dressed up */
 export type Dress = 'bike' | 'clean' | 'dressy';
-export interface Rating { pick?: Pick; dress?: Dress; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; note?: string; retire?: boolean; /** retired because it is this other place, listed twice (its id) */ same?: string; /** ids of places that look like this one and are not */ apart?: string[] }
+export type Pour = 'beer' | 'wine' | 'cocktails';
+export interface Rating { pick?: Pick; dress?: Dress; serves?: Pour[]; /** easy to ride to */ ride?: boolean; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; note?: string; retire?: boolean; /** retired because it is this other place, listed twice (its id) */ same?: string; /** ids of places that look like this one and are not */ apart?: string[] }
 /** a place as the bake writes it (o/places.json) */
 export interface Baked { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; osm?: string }
 /** an entry in places_local.json */
@@ -14,13 +15,14 @@ export type Entry = Record<string, unknown> & { match?: string; name?: string };
 export type Line = number[];
 
 export const PICKS: Pick[] = ['favorite', 'yes', 'no'];
+const POURS: Pour[] = ['beer', 'wine', 'cocktails'];
 const DRESS: Dress[] = ['bike', 'clean', 'dressy'];
 /** kept only when true */
-const TICKS = ['coffee', 'local', 'hangout', 'during', 'after', 'patio', 'rack'] as const;
+const TICKS = ['ride', 'coffee', 'local', 'hangout', 'during', 'after', 'patio', 'rack'] as const;
 /** kept as true or false: false says Ryan looked and it is not so, which corrects the guess */
 const FACTS = ['singletrack', 'road'] as const;
 /** everything a rating owns in an entry */
-const FIELDS = ['pick', 'dress', ...TICKS, ...FACTS, 'note', 'retire', 'same', 'apart'] as const;
+const FIELDS = ['pick', 'dress', 'serves', ...TICKS, ...FACTS, 'note', 'retire', 'same', 'apart'] as const;
 const NOTE_MAX = 200;
 
 const same = (a: unknown, b: string) => typeof a === 'string' && a.toLowerCase() === b.toLowerCase();
@@ -43,6 +45,7 @@ export function clean(v: unknown): Rating | null {
   const q = v as Record<string, unknown>, r: Rating = {};
   if (q.pick !== undefined) { if (!PICKS.includes(q.pick as Pick)) return null; r.pick = q.pick as Pick; }
   if (DRESS.includes(q.dress as Dress)) r.dress = q.dress as Dress;
+  if (Array.isArray(q.serves)) { const s = POURS.filter((k) => (q.serves as unknown[]).includes(k)); if (s.length) r.serves = s; }
   for (const k of TICKS) if (q[k] === true) r[k] = true;
   for (const k of FACTS) if (typeof q[k] === 'boolean') r[k] = q[k] as boolean;
   if (typeof q.note === 'string') { const n = q.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX); if (n) r.note = n; }
