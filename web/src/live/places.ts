@@ -99,7 +99,7 @@ export class Places {
 
   /** Each frame: markers follow their layer's switch and soften after dark. */
   frame(dt = 0.016) {
-    const n = this.night?.() ?? 0, k = 1 - (this.style?.night ?? 0.3) * n, fade = 0.65 + (0.3 - 0.65) * n; // pins outside a focus: lighter fade by day, stronger after dark
+    const n = this.night?.() ?? 0, k = 1 - (this.style?.night ?? 0.3) * n, none = !!this.focused && !this.sets.some((s) => this.focused!.includes(s.layer)), day = none ? 0.35 : 0.65, fade = day + (0.3 - day) * n; // when no kind has the focus, all step well back; pins outside a focus: lighter fade by day, stronger after dark
     for (const s of this.sets) { s.obj.visible = LAYERS.find((l) => l.overlay === s.layer)?.on ?? true; s.mat.color.setScalar(k ** 0.45); s.mat.opacity = (s.dim ? fade : 1) * s.op; }
     if (this.lamp && this.lampSet) { this.lampT = Math.min(1, this.lampT + dt / 0.16); const e = 1 - (1 - this.lampT) ** 3; this.lamp.material.size = this.lampSet.mat.size * (1 + (LIT - 1) * e); this.lamp.material.color.setScalar(k ** 0.45); this.lamp.material.opacity = 1; this.lamp.visible = this.lampSet.obj.visible; }
   }

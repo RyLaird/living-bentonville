@@ -85,7 +85,7 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Refuel midway: food and drink near the trails or on the way between systems (the Greenway links many)
   - [ ] After the ride: breweries and food near where you finish, with patios, bike racks or bike-friendly noted
   - [ ] Opening hours read properly ("open now", "opens 7 am"), distance by trail or path, not as the crow flies
-  - [ ] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
+  - [x] Ties into Design my ride: coffee, trails, lunch, more trails, a beer, as one plan
   - [ ] Bike friendliness rating for each eat and drink place (Ryan, from local knowledge): bike racks, room to lean
         a bike, patio, ride-in welcome, near a trail or the Greenway. Kept in our own list (e.g. bike_friendly.json,
         by OSM id), shown on the card and usable as a filter
@@ -135,11 +135,12 @@ the map; OZ is for checking until its use is agreed.
       no filter every trail would glow)
   - [ ] Tune the Find a trail glow later (accepted as is for now): strength and colour, maybe dim the trails that
         don't match instead
+- [x] Design my ride, first version (Dec 22): see Plan your ride below
 - [x] Eat and drink stays where the map is (Dec 22; it used to fly to the square): coffee, drinks or food, each row says which trail it
       is by, a row and its pin light up together, and a place opened from the list has a way back
   - [ ] Still discovering (Ryan): something more playful than a list. Ideas: draw the way to a place from the trail you picked; "on your
         way" stops along the trails selected with Shift-click; a small ring that widens from the middle of the map as you scroll the list
-- [ ] Where to stay (later), Design my ride (later: the ride builder)
+- [ ] Where to stay (later)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
       trailhead). Still to do from the plan: bike rental shops and rental stations on the map and listed, with what they rent
       (mountain bikes, e-bikes, kids' bikes) and hours where known, nearest to trailheads or to the visitor's stay.
@@ -220,24 +221,32 @@ Ryan's goal: "Plan your ride" works like the Fogline planner (Ryan's own artifac
 with the most iconic rides and our local touches. Lives inside the main map as a planner panel over the 3D view, opened
 from "I want to...", not a separate window. A page of its own stays possible later (for phones or sharing a link).
 
-- [ ] Routing in the browser like Fogline: the bake writes a compact graph of trails, Greenway, paths and quiet roads
+- [x] **First version, Design my ride** (Dec 22; `bake/ride_graph.py`, `web/src/live/router.ts`, `web/src/ui/planner.ts`): rides and
+      stops in any order (coffee, ride, art, pizza, ride again), each ride by distance and trail system, up to 4 routes to
+      choose from, clock times, GPX, share link, saved rides, 3D ride. Ready-made days are in `city.json` → `planner`
+- [x] Routing in the browser like Fogline: the bake writes a compact graph of trails, Greenway, paths and quiet roads
       (with LiDAR heights per point); a Web Worker finds routes. Bentonville is small, so no BRouter or GraphHopper
       server is needed. Uses difficulty, one-way and surface tags; replaces the earlier BRouter/GraphHopper idea
-- [ ] Start, stops and finish: click the map or pick a trailhead, place or search result; drag a route to reshape it
+- [x] Start: click the map or pick a trailhead; stops from our places list
+- [ ] Start and stops from search, a finish other than the start, drag a route to reshape it
 - [ ] Ride shape: loop, out and back, one way; plan by distance or by time, with a few route ideas side by side
-- [ ] Rider settings: hardest trail colour allowed (green, blue, black, double black), flow vs technical, climbing
+- [x] Rider settings, first: hardest trail, singletrack or paved, pace
+- [ ] Rider settings, all: hardest trail colour allowed (green, blue, black, double black), flow vs technical, climbing
       (avoid, fine, seek), singletrack vs Greenway and roads, bike (trail, e-bike, gravel), rider speed
 - [ ] Route card: distance, time, climb (from LiDAR, counted like the trail climb), mix of trail colours and surfaces,
       trail systems it goes through, a list of the trails in order
 - [ ] Elevation strip under the map, coloured by grade, trail colour or surface; hover shows the spot on the map
 - [ ] Named climbs and descents on the route (Fogline's categorised climbs, for MTB: the big climbs and the best descents)
+- [ ] Read opening hours, so a stop is only suggested when it is open (today the listed hours are shown)
 - [ ] Iconic rides ("Ride a classic"): a hand-picked list (Ryan) such as Slaughter Pen to Coler, the Back 40 loop,
       the Razorback Greenway end to end, Mount Kessler, a Bella Vista and Bentonville day; each with a short local note
 - [ ] Local touches on every route: coffee before, a mid-ride beer or food stop, after-ride patio from our places list
       (bike friendliness, rider hangout, open at ride time), water and repair stands on the way, rentals at the start
 - [ ] Ride weather for the chosen day and time (from the riding weather outlook), and trail status once that exists
-- [ ] Fly the route in 3D with the rider (from "Ride a trail"), and a turn list
-- [ ] GPX: download for a bike computer or phone, import a GPX to see it on the map; save rides on this device
+- [x] Fly the route in 3D with the rider (from "Ride a trail")
+- [ ] A turn list
+- [x] GPX download for a bike computer or phone; save rides on this device
+- [ ] Import a GPX to see it on the map
 - [ ] Later: describe a ride in words ("2 hours of blue flow from downtown with a beer at the end")
 
 ## Upkeep

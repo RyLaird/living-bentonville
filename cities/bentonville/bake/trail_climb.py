@@ -51,7 +51,8 @@ def densify(cs):
     return out
 
 
-def main():
+def heights(lon, lat):
+    """LiDAR ground height at each point, newest survey first; NaN where no survey reached."""
     import rasterio
     from rasterio.warp import transform, transform_bounds
     man = os.path.join(DL, 'manifest.json')
@@ -59,18 +60,9 @@ def main():
         raise SystemExit('No LiDAR tiles yet: run the bake (it downloads them) first.')
     items = sorted(json.load(open(man)), key=lambda i: i['when'], reverse=True)
     tiles = [os.path.join(DL, i['id'] + '.tif') for i in items if os.path.exists(os.path.join(DL, i['id'] + '.tif'))]
-    trails = json.load(open(os.path.join(GEO, 'trails_merged.geojson'), encoding='utf8'))['features']
-
-    # every sample of every trail, in one list; z filled tile by tile, newest survey first
-    owner, lon, lat = [], [], []
-    for t in trails:
-        g = t['geometry']
-        for cs in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates']):
-            d = densify([tuple(c[:2]) for c in cs])
-            lon += [p[0] for p in d]; lat += [p[1] for p in d]; owner += [(t['id'], len(d))] * len(d)
-    lon, lat = np.array(lon), np.array(lat)
+    lon, lat = np.asarray(lon), np.asarray(lat)
     z = np.full(len(lon), np.nan)
-    print(f'{len(trails)} trails, {len(lon):,} samples every {STEP:g} m, {len(tiles)} LiDAR tiles', flush=True)
+    print(f'{len(lon):,} samples every {STEP:g} m, {len(tiles)} LiDAR tiles', flush=True)
     for n, f in enumerate(tiles):
         with rasterio.open(f) as r:
             w, s, e, nn = transform_bounds(r.crs, 'EPSG:4326', *r.bounds)
@@ -88,6 +80,21 @@ def main():
             z[pick] = v
         if (n + 1) % 50 == 0:
             print(f'  {n + 1}/{len(tiles)} tiles', flush=True)
+    return z
+
+
+def main():
+    trails = json.load(open(os.path.join(GEO, 'trails_merged.geojson'), encoding='utf8'))['features']
+
+    # every sample of every trail, in one list
+    owner, lon, lat = [], [], []
+    for t in trails:
+        g = t['geometry']
+        for cs in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates']):
+            d = densify([tuple(c[:2]) for c in cs])
+            lon += [p[0] for p in d]; lat += [p[1] for p in d]; owner += [(t['id'], len(d))] * len(d)
+    print(f'{len(trails)} trails')
+    z = heights(lon, lat)
 
     # per trail: all its lines' profiles, gaps filled across, when the LiDAR covers enough of it
     out, i, per = {}, 0, {}

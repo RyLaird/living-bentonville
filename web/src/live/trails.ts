@@ -11,6 +11,8 @@ import { METRIC } from '../../../shared/units.ts';
  * on can be picked. The trail pointed at or selected is lifted off the ground in its own colour (raised.ts) while the rest fade. Quiet in a city without trails.
  */
 export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][]; /** climb and descent in metres measured at bake (from LiDAR), when the city has them */ up?: number; down?: number; /** the lines ridden one way, in that direction */ way?: number[][]; /** the city knows it is ridden downhill only, but not which way its lines run */ downhill?: boolean }
+/** distance from the start, ground height, and the map point */
+export interface Profile { d: number[]; y: number[]; x: number[]; n: number[] }
 export interface TrailStats { climb: number; descent: number }
 
 const CELL = 100;
@@ -82,17 +84,16 @@ export class Trails {
 
   /** Height along the trail's longest line every 10 m (a branching trail shows its main line): distance from its start,
    *  ground height, and the map point. */
-  profile(i: number): { d: number[]; y: number[]; x: number[]; n: number[] } | null {
-    const have = this.prof.get(i); if (have !== undefined) return have;
-    const t = this.list[i]; let out: { d: number[]; y: number[]; x: number[]; n: number[] } | null = null;
-    if (t?.lines.length) {
-      const s = t.lines.reduce((a, b) => (b.length > a.length ? b : a)), d: number[] = [], y: number[] = [], x: number[] = [], n: number[] = []; let D = 0;
-      for (let k = 0; k + 3 < s.length; k += 2) { const L = Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]), m = Math.max(1, Math.ceil(L / 10)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const px = s[k] + ((s[k + 2] - s[k]) * j) / m, pn = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m; d.push(D + (L * j) / m); y.push(this.height(px, -pn)); x.push(px); n.push(pn); } D += L; }
-      if (d.length > 2 && D > 50) out = { d, y, x, n };
-    }
-    this.prof.set(i, out); return out;
+  profile(i: number): Profile | null {
+    const have = this.prof.get(i); if (have !== undefined) return have; const t = this.list[i], out = t?.lines.length ? this.along(t.lines.reduce((a, b) => (b.length > a.length ? b : a))) : null; this.prof.set(i, out); return out;
   }
-  private prof = new Map<number, { d: number[]; y: number[]; x: number[]; n: number[] } | null>();
+  /** The same along any line (x, north, x, north...), a point every `step` metres. */
+  along(s: number[], step = 10): Profile | null {
+    const d: number[] = [], y: number[] = [], x: number[] = [], n: number[] = []; let D = 0;
+    for (let k = 0; k + 3 < s.length; k += 2) { const L = Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]), m = Math.max(1, Math.ceil(L / step)); for (let j = k === 0 ? 0 : 1; j <= m; j++) { const px = s[k] + ((s[k + 2] - s[k]) * j) / m, pn = s[k + 1] + ((s[k + 3] - s[k + 1]) * j) / m; d.push(D + (L * j) / m); y.push(this.height(px, -pn)); x.push(px); n.push(pn); } D += L; }
+    return d.length > 2 && D > 50 ? { d, y, x, n } : null;
+  }
+  private prof = new Map<number, Profile | null>();
 
   /** A dot on the map at a point of the selected trail (the profile's hover), or none. */
   mark(p: [number, number] | null) {
@@ -144,10 +145,12 @@ export class Trails {
 
   /** How far the other trails should fade while one is pointed at or selected: 0 not at all, 1 out of sight. Eased, so sweeping the pointer over the map does not flicker. */
   fade = 0;
+  /** something else is drawn over the trails (a planned ride): they fade behind it */
+  aside = false;
   /** Each frame: the lifted trails keep their size on screen, the rest fade or come back. `riding` lays the trail flat under the rider. */
   frame(dt: number, mpp: number, riding: boolean, night = 0) { this.night = night;
     this.hv?.frame(dt, mpp, riding); for (const r of [...this.hl.values(), ...this.set]) r.frame(dt, mpp, riding);
-    const to = this.hl.size || this.set.length ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
+    const to = this.hl.size || this.set.length ? 0.65 : this.hv || this.aside ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
     this.paintArrows();
     if (this.dot?.visible) { const y = this.height(this.dot.position.x, this.dot.position.z) + 3; this.dot.position.y = y + (this.hl.values().next().value?.up(y) ?? 0); this.dot.updateMatrixWorld(true); }
   }

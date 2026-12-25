@@ -179,7 +179,7 @@
     "legend": false,
     "moreTitle": "Ride with care",
     "soon": [
-      "Design my ride: plan a day around the trails, from a quick lap to Bentonville's classic big rides.",
+      "Classic rides: Bentonville's iconic big days, ready to load in Design my ride.",
       "Trail conditions: which systems are dry enough to ride after rain.",
       "Bike events and group rides, from races to Bike Fest.",
       "Weather alerts for storms and flash floods in Benton County.",
@@ -290,6 +290,16 @@
   "byline": false,
   "feed": false,
   "repo": "https://github.com/RyLaird/living-bentonville",
+  "planner": {
+    "start": "Downtown square",
+    "art": ["Crystal Bridges", "The Momentary"],
+    "plans": [
+      { "name": "Quick lap", "steps": ["ride:6"] },
+      { "name": "Coffee and a ride", "steps": ["coffee", "ride:8"] },
+      { "name": "Ride, then a beer", "steps": ["ride:10", "beer"] },
+      { "name": "The full day", "steps": ["coffee", "ride:8", "art", "pizza", "ride:6"] }
+    ]
+  },
   "explore": [
     {
       "id": "weather",
@@ -313,8 +323,7 @@
     },
     {
       "id": "ride",
-      "label": "Design my ride",
-      "later": true
+      "label": "Design my ride"
     },
     {
       "id": "stay",
