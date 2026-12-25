@@ -25,6 +25,12 @@ and say how.
 
 ## Fixed
 
+- [x] Buildings too far underground on slopes (the Momentary, Crystal Bridges, and in general). Cause: each building stood on
+      the lowest corner of its outline with its whole height counted from there, so the hill swallowed the uphill side.
+      Fix in the bake (`tools/bake/seat.py`): the height counts from the middle of the ground under it, the roof stays clear
+      of the highest ground, and large outlines on steep ground step down the slope. The Momentary and Crystal Bridges take
+      their roofs from the LiDAR survey, block by block (`bake.json` → `measured`). Needs a full bake.
+
 - [x] Ride bar did not show while riding until the browser's developer tools were opened. Cause: its styles had been
       added inside a block that only applies to windows narrower than 900 px; on a wide window the bar was unstyled and
       fell below the map. Opening the developer tools narrowed the page, so it appeared. Moved out; checked with the real

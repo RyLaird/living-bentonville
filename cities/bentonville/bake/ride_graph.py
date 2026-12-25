@@ -8,7 +8,8 @@ segments.geojson (trail names, systems, difficulty; trails retired in trail_name
 
 What may be ridden: trails and paths unless bikes are barred or the way is private; footways and bridleways only when
 tagged for bikes; streets up to secondary roads, the busier ones at a cost the router adds. Sidewalks, driveways, parking
-aisles, primary roads and highways are left out. One-way tags are kept, for bikes.
+aisles, primary roads and highways are left out. One-way tags are kept, for bikes, corrected by our own list (one_way.json):
+a trail in `not` goes both ways, one in `down` is ridden toward the lower end of each of its ways.
 
 Climb is from the 2 m LiDAR when it has been downloaded (trail_climb.py's figures), else from the bake's 10 m ground.
 """
@@ -37,6 +38,13 @@ SEG = {s['id']: s['properties'] for s in load('segments.geojson')}
 RETIRED = {s['id'] for s in load('trails.geojson')} - set(SEG)
 IMBA = {t['id']: t['properties'].get('imba', '') for t in load('trails_merged.geojson')}
 LABEL_AS = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'systems.json'), encoding='utf8')).get('labels', {})
+ONE_WAY = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'one_way.json'), encoding='utf8'))
+
+
+def listed(which, name, system):
+    """Is this trail in our own list? As trail_layers.py reads it: an entry is a name, or a name and a system."""
+    return bool(name) and any(name == (e if isinstance(e, str) else e['name']) and (isinstance(e, str) or e.get('system') in (None, system, LABEL_AS.get(system, system)))
+                              for e in ONE_WAY.get(which, []))
 
 
 def kind_of(wid, t):
@@ -71,7 +79,7 @@ def kind_of(wid, t):
 def one_way(t):
     """1 along the way, -1 against it, 0 both: for bikes."""
     b = t.get('oneway:bicycle')
-    if b in ('yes', '-1'):
+    if b in ('yes', 'true', '1', '-1'):
         return -1 if b == '-1' else 1
     if b == 'no' or any(t.get(k, '').startswith('opposite') for k in ('cycleway', 'cycleway:left', 'cycleway:right')):
         return 0
@@ -107,18 +115,20 @@ if not ways:
 # ---------- cut where they meet ----------
 names, systems = {'': 0}, {'': 0}
 idx = lambda d, s: d.setdefault(s, len(d))
-edges = []   # [node, node, kind, imba, one way, name, system, [refs]]
+edges = []   # [node, node, kind, imba, one way, name, system, [refs], the way when it is ridden downhill only]
 for wid, t, (kind, imba), refs in ways:
     s = SEG.get(wid, {}); nm = s.get('trail_name') or t.get('name', '')
     if nm.startswith('Unnamed '): nm = ''
     sy = s.get('trail_system', ''); d = one_way(t)
+    if listed('not', nm, sy): d = 0
+    fall = listed('down', nm, sy)   # which way is down is known once the heights are
     if d < 0: refs = refs[::-1]
     a = 0
     for i in range(1, len(refs)):
         # a loop back to its own beginning is cut once more, so no edge starts and ends at one junction
         if i == len(refs) - 1 or used[refs[i]] > 1 or (refs[i + 1] == refs[a] and i + 1 - a > 1):
             if refs[i] != refs[a]:
-                edges.append([refs[a], refs[i], kind, imba, 1 if d else 0, idx(names, nm), idx(systems, LABEL_AS.get(sy, sy)), refs[a:i + 1]])
+                edges.append([refs[a], refs[i], kind, imba, 1 if d else 0, idx(names, nm), idx(systems, LABEL_AS.get(sy, sy)), refs[a:i + 1], wid if fall else None])
             a = i
 
 # ---------- join trails that stop just short, then keep the one connected network ----------
@@ -138,7 +148,7 @@ for r in [r for r, n in deg.items() if n == 1]:
     cx, cy = int(xy[r][0] // JOIN_M), int(xy[r][1] // JOIN_M)
     near = [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in grid.get((cx + i, cy + j), []) if find(q) != find(r) and math.dist(xy[q], xy[r]) <= JOIN_M]
     if near:
-        q = min(near, key=lambda q: math.dist(xy[q], xy[r])); parent[find(r)] = find(q); edges.append([r, q, 2, -1, 0, 0, 0, [r, q]]); joined += 1
+        q = min(near, key=lambda q: math.dist(xy[q], xy[r])); parent[find(r)] = find(q); edges.append([r, q, 2, -1, 0, 0, 0, [r, q], None]); joined += 1
 km = lambda e: sum(math.dist(xy[p], xy[q]) for p, q in zip(e[7], e[7][1:]))
 size = collections.Counter()
 for e in edges: size[find(e[0])] += km(e)
@@ -158,6 +168,17 @@ if bad.any() and os.path.exists(ras):
     z[bad] = ndimage.map_coordinates(np.load(ras), [((TY1 + 1) * TILE - n) / 10 - .5, (x - GX0) / 10 - .5], order=1, mode='nearest')
 if np.isnan(z).any():
     raise SystemExit('ride_graph: no ground heights yet; run npm run bake first')
+
+
+# trails we know are downhill only: each way is pointed at its lower end
+drop = collections.Counter()
+for i, e in enumerate(edges):
+    if e[8]: drop[e[8]] += z[cut[i]] - z[cut[i + 1] - 1]
+z = [z[cut[i]:cut[i + 1]] for i in range(len(edges))]
+for i, e in enumerate(edges):
+    if e[8] and abs(drop[e[8]]) >= 1:
+        e[4] = 1
+        if drop[e[8]] < 0: e[0], e[1], e[7], z[i] = e[1], e[0], e[7][::-1], z[i][::-1]
 
 
 def climb(q):
@@ -186,7 +207,7 @@ for r in order:
     x, n = dm(r); f['nodes'] += [x - px, n - pn]; px, pn = x, n
 u, total = 0, collections.Counter()
 for i in sorted(range(len(edges)), key=lambda i: num[edges[i][0]]):
-    a, b, kind, imba, one, nm, sy, refs = edges[i]; L = km(edges[i]); up, down = climb(z[cut[i]:cut[i + 1]]); total[kind] += L / 1000
+    a, b, kind, imba, one, nm, sy, refs, _ = edges[i]; L = km(edges[i]); up, down = climb(z[i]); total[kind] += L / 1000
     f['a'].append(num[a] - u); u = num[a]; f['b'].append(num[b] - u)
     for k, v in (('kind', kind), ('imba', imba), ('one', one), ('name', nm), ('sys', sy), ('len', max(1, round(L))), ('up', round(up * 10)), ('down', round(down * 10))): f[k].append(v)
     x, n = dm(a); q = []

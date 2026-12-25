@@ -5,6 +5,12 @@
  */
 export interface Pose { x: number; z: number; dist: number; az: number; tilt: number }
 export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat: number, blon: number];
+/**
+ * What a saved view is about, lit up on the map while it is picked: the buildings within `r` metres of a point (only those
+ * whose name holds one of `names`, when given), or the trails of one trail system, by its name on the map.
+ */
+export type Area = { x: number; z: number; r: number; names?: string[] } | { trails: string };
+
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -53,8 +59,8 @@ export interface City {
    * "metric" is °C, km/h, metres and a 24-hour clock with the day first. The words stay English either way. */
   units?: 'us' | 'metric';
   view: { open: Pose; openPhone?: Pose };
-  /** saved views offered under Places */
-  places?: [string, Partial<Pose>][];
+  /** saved views offered under Places, each with what to bring forward when it is picked under "I want to..." */
+  places?: [string, Partial<Pose>, Area?][];
   labels?: {
     /** names drawn on water and other open ground: [name, x, z, most kilometres of camera distance it shows at] */
     water?: [string, number, number, number][];
@@ -201,6 +207,7 @@ export function check(c: any, id: string): City {
   if (L !== undefined && (typeof L !== 'object' || !strs(L.hide) || !strs(L.on) || !strs(L.off))) bad('"layers" holds lists of layer ids: "hide", "on", "off"');
   const pl = c.planner, spots = new Set((c.places ?? []).map((q: any) => q?.[0]));
   if (pl !== undefined && (typeof pl !== 'object' || !strs(pl.art) || [pl.start, ...(pl.art ?? [])].some((n) => n !== undefined && !spots.has(n)) || (pl.plans ?? []).some((q: any) => typeof q?.name !== 'string' || !q.steps?.length || !strs(q.steps) || q.steps.some((s: string) => !/^(coffee|food|pizza|beer|art|ride:\d+(\.\d+)?)$/.test(s))))) bad('"planner": "start" and "art" are names from "places"; "plans" have a name and steps such as "coffee" or "ride:8"');
+  for (const [n, , a] of c.places ?? []) if (a !== undefined && typeof a?.trails !== 'string' && (!['x', 'z', 'r'].every((k) => typeof a?.[k] === 'number') || !strs(a.names))) bad(`the area of "${n}" in "places" needs x, z and r (and perhaps "names"), or "trails"`);
   if (c.feeds !== undefined && !strs(c.feeds?.off)) bad('"feeds.off" is a list of adapter ids');
   return c as City;
 }

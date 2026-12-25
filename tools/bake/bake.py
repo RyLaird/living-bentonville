@@ -21,9 +21,11 @@ from rasterio.transform import Affine
 from multiprocessing import Pool
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
+from seat import seat, massing
 
 GEO, OUT = sys.argv[1], sys.argv[2]
-# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]]}
+# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]],
+# "measured": [building names whose roofs come from LiDAR block by block, for large ones no single box can stand for]}
 BAKE = json.load(open(os.path.join(CITY_DIR, 'bake.json'), encoding='utf8')) if os.path.exists(os.path.join(CITY_DIR, 'bake.json')) else {}
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
 Q = 16.0
@@ -538,6 +540,17 @@ def lidar_trees(tx, ty, kill):
 # Canopy areas for organic tree synthesis in woods, parks & nature reserves 
 CANOPY_DENSITY = {'wood': 18.0, 'park': 28.0, 'reserve': 34.0, 'golf': 48.0, 'scrub': 42.0, 'cemetery': 38.0}
 
+def hag_at(x, n):
+    """Surveyed height above ground in metres at these points, NaN where unknown."""
+    r, c = ((N_END - n) / 2).astype(int), ((x - GX0) / 2).astype(int); ok = (r >= 0) & (c >= 0) & (r < HAG.shape[0]) & (c < HAG.shape[1])
+    v = np.full(np.shape(x), np.nan); a = np.asarray(HAG[r[ok], c[ok]]).astype('f4'); a[a == 65535] = np.nan; v[ok] = a / 10; return v
+MEASURED = [m.lower() for m in BAKE.get('measured', [])] if HAG is not None else []
+def footing(p, h, name):
+    """A footprint as pieces that stand properly on the ground: (polygon, foot, roof)."""
+    if p.area > 1000 and any(m in name.lower() for m in MEASURED):
+        ps = massing(p, h, ground, hag_at, shapely.union_all([wt_geo[k] for k in wt_tree.query(p, predicate='intersects')])); log('measured', name, len(ps), 'blocks'); return ps
+    return seat(p, h, ground)
+
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; bx = box(x0, n0, x0 + TILE, n0 + TILE)
     B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
@@ -589,25 +602,24 @@ def building_tile(tx, ty):
             else: h = 8.0
         h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
         lm = landmark(nm)
-        for p in polys(g):
-            c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
+        for p, z0, zt, area in [(*f, q.area) for q in polys(g) for f in footing(q, h, nm)]:   # area: of the whole footprint, so its pieces look alike
             sty_name, tint = lm if lm else (style(hood, h, area, bcls, sub or '', r), 0)
             sty = STY[sty_name]; o = obb(p)
             if o is None: continue
-            rec(*p.bounds, z0, z0 + h, nm)
+            rec(*p.bounds, z0, zt, nm)
             pitched = (sty in (0, 1, 3) and area < 500 and o[3] and area / o[3] > 0.58 and 4.0 < h < 14.5 and o[2] > 3.8 and tint == 0)
             if pitched:
                 rise = min(o[2] * .38, h * .38, 3.6) * (0.65 + r * .35); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .65 else min(.28, o[2] / o[1] * .38)
                 ps = p.simplify(0.6)
-                if area / o[3] > 0.82: v, t = gable(o[0], z0, z0 + h - rise, z0 + h, hip)
+                if area / o[3] > 0.82: v, t = gable(o[0], z0, zt - rise, zt, hip)
                 else:
-                    v, t = extrude(ps if ps.geom_type == 'Polygon' and ps.is_valid else p, z0, z0 + h - rise); v1, t1 = gable(o[0] * .86 + o[0].mean(0) * .14, z0, z0 + h - rise - .1, z0 + h, hip, 0); t = np.concatenate([t, t1 + len(v)]); v = np.concatenate([v, v1])
-                B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
+                    v, t = extrude(ps if ps.geom_type == 'Polygon' and ps.is_valid else p, z0, zt - rise); v1, t1 = gable(o[0] * .86 + o[0].mean(0) * .14, z0, zt - rise - .1, zt, hip, 0); t = np.concatenate([t, t1 + len(v)]); v = np.concatenate([v, v1])
+                B.add(v, z0, sty, r, t, zt, ox, on, tint)
             else:
                 ps = p.simplify(0.35)
                 if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
-                v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
-            emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
+                v, t = extrude(ps, z0, zt); B.add(v, z0, sty, r, t, zt, ox, on, tint)
+            emit_mid(p, z0, z0 + (zt - z0) * (1 if sty else .9), sty, r, tint)
 
     out = None
     if B.n:

@@ -11,7 +11,15 @@ the map; OZ is for checking until its use is agreed.
 - [ ] Refine Ozark earth: day and night colours, casing strength
 - [x] Trails switched on by default (a layer can say `on`; a visitor's own choice is kept)
 - [ ] Hills and buildings hide trails behind them, without the line flickering on the ground
-- [ ] One-way arrows along downhill-only and uphill-only trails (after they are tagged in OpenStreetMap)
+- [x] One-way arrows along downhill-only trails, from OpenStreetMap's one-way tags and our own `one_way.json`
+      (`web/src/live/arrows.ts`)
+- [ ] Arrows on one-way climbs and loops too (the data is there: `way` in trails.json; only downhill ones are drawn)
+- [x] Hover and selection: the trail lifts off the ground in its own colour, the rest fade, the label adds difficulty and length
+      (`web/src/live/raised.ts`; compare looks with `?lift=wall`, `ribbon` or `off`)
+- [x] Select several trails (Shift-click, Cmd-click or Add trails on the card): total length and climb, each listed
+- [x] "3 trails selected" with a clear button, in the status line's place, so a selection is not forgotten while panning
+- [x] Compared Deep earth and Warm clay (Dec 22): staying with Ozark earth, since easy trails get lost in both (`trail_style.json`; try
+      colours without a bake with `?colors=`)
 - [ ] Beyond flat colour: pattern or dashes for unrated or informal trails, a soft glow only on the selected trail
 
 ## The panel and live feeds
@@ -64,11 +72,13 @@ the map; OZ is for checking until its use is agreed.
 ## Explore: "I want to..." (design in progress)
 
 - [x] **"I want to..." launcher**, always visible on the left (`city.json` → `explore`): Riding weather outlook, Find a trail,
-      Eat and drink, See Bentonville; Design my ride and Where to stay shown as later. Each choice switches on what it needs
+      Eat and drink, Explore areas (was See Bentonville); Design my ride and Where to stay shown as later. Each choice switches on what it needs
       (leaving the rest) and opens its card in the side panel. "All layers" stays one step away.
 - [x] Riding weather outlook (launcher label: "Check upcoming ride weather"): 7 days, weekend marked, best riding day in words (rain, wind, comfortable high), from a
       Bentonville forecast feed (Open-Meteo, hourly: `adapters/weather/forecast.ts`)
 - [x] Find a trail: difficulty, length and system filters; the list flies to a trail
+- [x] Explore areas: the area picked is lit on the map, its buildings in brick red with the rest quieted, or its trail system's
+      trails lifted in their own colors with the rest faded, as in Find a trail (`city.json` → `places`, the third item of each)
 - [x] Eat and drink: coffee, breweries and food on, nearest the square listed
 - [ ] **Eat and drink, built around a ride day** (Eat and drink is only a small start today):
   - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time
@@ -126,6 +136,10 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Tune the Find a trail glow later (accepted as is for now): strength and colour, maybe dim the trails that
         don't match instead
 - [x] Design my ride, first version (Dec 22): see Plan your ride below
+- [x] Eat and drink stays where the map is (Dec 22; it used to fly to the square): coffee, drinks or food, each row says which trail it
+      is by, a row and its pin light up together, and a place opened from the list has a way back
+  - [ ] Still discovering (Ryan): something more playful than a list. Ideas: draw the way to a place from the trail you picked; "on your
+        way" stops along the trails selected with Shift-click; a small ring that widens from the middle of the map as you scroll the list
 - [ ] Where to stay (later)
 - [x] **Rent a bike** (first version: shops known to rent, then other bike shops with "call ahead", each with its nearest
       trailhead). Still to do from the plan: bike rental shops and rental stations on the map and listed, with what they rent

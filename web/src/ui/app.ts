@@ -18,7 +18,7 @@ import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
-import type { Profile, Trails } from '../live/trails.ts';
+import { brief, DIFFICULTY, isDirt, type Profile, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { Places } from '../live/places.ts';
 import { Planner } from './planner.ts';
@@ -29,7 +29,7 @@ const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string } | { t: 'trail'; id: number } | { t: 'intent'; id: string };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string } | { t: 'trail'; id: number; /** every trail picked, when there is more than one */ ids?: number[] } | { t: 'intent'; id: string };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -39,16 +39,16 @@ const TOUCH = matchMedia('(pointer: coarse)'), COMPACT = matchMedia('(max-width:
 const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: any) => { try { localStorage.setItem('lb.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 export class App {
-  root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
+  root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); /** how many trails are selected, in the status line's place, so a selection is not forgotten while panning */ private picked = h('div', { class: 'picked', role: 'status', hidden: true }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void }) {
-    this.opts = new DisplayOptions(en, this.panel); this.planner = this.makePlanner();
+    this.opts = new DisplayOptions(en, this.panel); this.planner = this.makePlanner(); this.listLinks();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       this.compass,
       // the data credit OpenStreetMap's licence asks for, always on the map (About has the full list)
       h('p', { class: 'attrib' }, ...(TEXT.corner ?? ['© ', ['OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright']]).map((c) => (typeof c === 'string' ? c : this.a(c[0], c[1]))), ' · ', h('button', { class: 'lk', onclick: () => this.toggle('about') }, 'Credits')),
       h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
-      h('section', { class: 'feedbox', 'aria-label': 'City activity', hidden: CITY.feed === false }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.toast);
+      h('section', { class: 'feedbox', 'aria-label': 'City activity', hidden: CITY.feed === false }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.picked, this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
     en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
@@ -72,8 +72,30 @@ export class App {
   private feedKey = '';
   renderFeed() { if (this.feedEl.hidden) return; const items = this.feedItems(), now = this.clock.now(), key = items.map((i) => i.id + i.text).join('|') + this.hood; if (key !== this.feedKey) { const had = new Set([...this.feedEl.children].map((c) => (c as any).k)); this.feedKey = key; this.feedEl.replaceChildren(...items.map((i) => { const li = h('li', { class: i.c + (had.size && !had.has(i.id) ? ' new' : '') }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))); (li as any).k = i.id; (li as any).ts = i.t; return li; })); if (!items.length) this.feedEl.append(h('li', { class: 'quiet' }, 'Nothing notable right now.')); } else for (const li of this.feedEl.children) { const tm = li.querySelector('time'); if (tm) tm.textContent = ago(now - (li as any).ts); } }
   // ------------------------------------------------------------ selection
+  private renderPicked(n: number) {
+    this.picked.hidden = !n; this.status.hidden = n > 0;
+    this.picked.replaceChildren(...(n ? [h('span', {}, `${n} trail${n > 1 ? 's' : ''} selected`), h('button', { title: 'Clear the selection', 'aria-label': 'Clear the selection', onclick: () => this.select(null) }, svg(I.x, 11))] : []));
+  }
   select(s: Sel | null, fly = false) {
-    this.hooks.trails?.highlight(s?.t === 'trail' ? s.id : null); this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && s.id === 'trails')) this.hooks.trails?.glow(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    if (!(s?.t === 'intent' && s.id === 'see')) this.setArea(null);
+    const trails = s?.t === 'trail' ? s.ids ?? [s.id] : []; this.renderPicked(trails.length); this.hooks.trails?.highlight(trails); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area)))) this.hooks.trails?.light(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+  }
+  /** While on, each trail clicked or tapped joins the selection (Shift-click or Cmd-click does the same at any time). */
+  adding = false;
+  /** Add a trail to those selected, or take it out if it is among them. */
+  addTrail(i: number) {
+    const s = this.sel?.t === 'trail' ? this.sel : null, had = s ? s.ids ?? [s.id] : [], ids = had.includes(i) ? had.filter((x) => x !== i) : [...had, i], on = this.adding;
+    this.select(ids.length ? { t: 'trail', id: ids[0], ids: ids.length > 1 ? ids : undefined } : null); this.adding = on && ids.length > 0; if (ids.length) this.refreshPanel(true);
+  }
+  private addButton() { return h('button', { 'aria-pressed': String(this.adding), title: TOUCH.matches ? '' : 'Or Shift-click trails on the map', onclick: () => { this.adding = !this.adding; this.refreshPanel(true); } }, this.adding ? 'Done adding' : 'Add trails'); }
+  /** The card for several trails: what they come to together, then each one, to open or take out. */
+  private trailSet(ids: number[]): (Node | null)[] {
+    const T = this.hooks.trails!, ts = ids.map((i) => ({ i, t: T.list[i], st: T.stats(i) })).filter((x) => x.t), sum = (f: (x: (typeof ts)[number]) => number) => ts.reduce((a, x) => a + f(x), 0), km = sum((x) => x.t.km);
+    return [h('p', { class: 'kick' }, `${ts.length} trails selected`), h('h2', {}, METRIC ? `${km.toFixed(1)} km in all` : `${(km * 0.621371).toFixed(1)} mi in all`),
+      h('dl', {}, this.row('Climb', `${height(sum((x) => x.st.climb))} up, ${height(sum((x) => x.st.descent))} down`)!),
+      h('div', { class: 'tset' }, ...ts.map(({ i, t }) => h('div', {}, h('button', { onclick: () => this.select({ t: 'trail', id: i }, true) }, h('i', { style: `background:${T.color(i)}` }), h('span', {}, t.n, h('em', {}, brief(t)))), h('button', { class: 'rm', 'aria-label': `Take out ${t.n}`, onclick: () => this.addTrail(i) }, svg(I.x, 12))))),
+      h('div', { class: 'acts' }, this.addButton(), h('button', { onclick: () => this.select(null) }, 'Clear')),
+      h('p', { class: 'quiet' }, this.adding ? 'Pick trails on the map to add them; pick one again to take it out.' : 'Each trail ridden once, one way. The way between them is not counted.')];
   }
   private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } if (s.t === 'trail') return this.hooks.trails?.center(s.id) ?? null; if (s.t === 'intent') return null; return [s.x, s.z]; }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
@@ -97,11 +119,11 @@ export class App {
     s.innerHTML = '<circle r="18.5" class="cr"/><g class="nd"><path d="M0,-14 L4.2,0 L-4.2,0 Z" class="nn"/><path d="M0,14 L4.2,0 L-4.2,0 Z" class="ns"/><circle r="1.8" class="hub"/><text y="-15.5" class="nl">N</text></g>'; return s; })();
   private compass = h('button', { class: 'compass', title: 'Compass: click to turn north up', 'aria-label': 'Turn the map north up', onclick: () => this.en.rig.flyTo({ az: 0 }) }, this.needle);
   private compassAz = NaN;
-  tick(now: number) { { const az = Math.round(this.en.rig.pose.az * 2) / 2; if (az !== this.compassAz) { this.compassAz = az; (this.needle.querySelector('.nd') as SVGGElement).setAttribute('transform', `rotate(${-az})`); } } if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
+  tick(now: number) { if (this.hooks.trails) this.hooks.trails.aside = this.route.on; { const az = Math.round(this.en.rig.pose.az * 2) / 2; if (az !== this.compassAz) { this.compassAz = az; (this.needle.querySelector('.nd') as SVGGElement).setAttribute('transform', `rotate(${-az})`); } } if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
     const s = this.sel; if (!s || (!force && this.planning)) return; // the planner keeps its own card current: redrawing it would drop a half-made choice
-    let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
+    let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'trail') body = s.ids ? this.trailSet(s.ids) : this.trail(s.id); else if (s.t === 'intent') body = this.intent(s.id); else body = this.place(s);
     this.panel.classList.toggle('wide', s.t === 'intent' && s.id === 'weather'); this.panel.classList.toggle('intent', s.t === 'intent'); const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.grip, this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -150,9 +172,9 @@ export class App {
     this.en.rig.flyTo({ x: (x0 + x1) / 2, z: -(n0 + n1) / 2, dist: Math.min(14000, Math.max(1600, Math.max(x1 - x0, n1 - n0) * 1.5)), tilt: 45 });
   }
   /** Design my ride: a day of rides and stops, with its route on the map. */
-  readonly planner: Planner; private makePlanner() { return new Planner({
+  readonly planner: Planner; private route!: RouteLine; private makePlanner() { this.route = new RouteLine(this.en.scene, this.en.top, (x, z) => this.en.city.height(x, z)); return new Planner({
     places: () => this.hooks.places?.list ?? [], poi: () => this.poi, days: () => ((this.live.env.get('forecast')?.value as any)?.days ?? []).filter((d: any) => typeof d.t === 'number'),
-    route: new RouteLine(this.en.scene, (x, z) => this.en.city.height(x, z)), height: (x, n) => this.en.city.height(x, -n), say: (s) => this.say(s), fold: (on) => { if (COMPACT.matches) this.peek(on); },
+    route: this.route, height: (x, n) => this.en.city.height(x, -n), say: (s) => this.say(s), fold: (on) => { if (COMPACT.matches) this.peek(on); },
     chart: (line) => { let D = 0; for (let k = 0; k + 3 < line.length; k += 2) D += Math.hypot(line[k + 2] - line[k], line[k + 3] - line[k + 1]); return this.profileChart(this.hooks.trails?.along(line, Math.max(10, D / 1000)), 'Height along the ride'); },
     fly: this.hooks.ride ? (name, line, up, down) => this.hooks.ride!.startRoute(name, line, up, down) : undefined,
     // the route in the part of the screen the cards leave free, north up
@@ -182,7 +204,7 @@ export class App {
   private go(id: string) {
     const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
     if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
-    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); const sq = CITY.places?.find(([n]) => /square/i.test(n))?.[1]; if (sq) this.en.rig.flyTo(sq); }
+    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); this.eatKind = 'any'; }
     this.select({ t: 'intent', id }); if (this.planning) this.planner.open();
     if (!x.later && App.FOCUS[id]) { this.setFocus(id); if (id === 'rent') this.fit((this.hooks.places?.list ?? []).filter((p) => p.layer === 'bike-shops')); }
   }
@@ -194,8 +216,18 @@ export class App {
     if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
     if (id === 'rent') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.rentCard()];
     if (id === 'ride') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), this.planner.el];
-    if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { onclick: () => this.en.rig.flyTo(p) }, n)))];
+    if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.areasCard()];
     return [h('h2', {}, title)];
+  }
+  /** The area picked under Explore areas, lit up on the map until another is picked, it is picked again, or the card closes. */
+  private area: string | null = null;
+  private areasCard(): Node[] {
+    return [h('div', { class: 'xlist' }, ...(CITY.places ?? []).map(([n, p]) => h('button', { class: n === this.area ? 'lit' : '', 'aria-pressed': String(n === this.area), onclick: () => { const on = n !== this.area; this.setArea(on ? n : null); if (on) this.en.rig.flyTo(p); this.refreshPanel(true); } }, n)))];
+  }
+  private setArea(n: string | null) {
+    if (n === this.area) return; this.area = n; const a = CITY.places?.find((p) => p[0] === n)?.[2], T = this.hooks.trails;
+    void this.en.city.pickArea(a && 'r' in a ? a : null);
+    T?.light(a && 'trails' in a ? T.list.flatMap((t, i) => (t.sys === a.trails && T.visible(t) ? [i] : [])) : null);
   }
   /** Seven days of riding weather, the weekend marked, with the best day said in words. */
   private outlook(): (Node | null)[] {
@@ -231,7 +263,7 @@ export class App {
     const V = this.view(), onScreen = (i: number) => { const c = T.center(i); if (c && V.sees(c[0], c[1])) return true; const s = T.list[i].lines[0]; return !!s && (V.sees(s[0], -s[1]) || V.sees(s[s.length - 2], -s[s.length - 1])); };
     const match = T.list.map((t, i) => ({ t, i })).filter(({ t }) => !/^Unnamed /.test(t.n) && (F.diff === 'paved' || t.kind === 'mtb' || t.kind === 'natural surface') && d(t) && l(t.km) && (!F.sys || t.sys === F.sys));
     const hits = match.filter(({ i }) => onScreen(i)).sort((a, b) => b.t.km - a.t.km);
-    T.glow(this.sel?.t === 'intent' && this.sel.id === 'trails' && (F.diff !== 'any' || F.len !== 'any' || !!F.sys) ? match.filter(({ t }) => T.visible(t)).map(({ i }) => i) : null); // with a filter chosen, the matches light up while this card is open
+    T.light(this.sel?.t === 'intent' && this.sel.id === 'trails' && (F.diff !== 'any' || F.len !== 'any' || !!F.sys) ? match.filter(({ t }) => T.visible(t)).map(({ i }) => i) : null); // with a filter chosen, the matches light up while this card is open
     const sel = h('select', { 'aria-label': 'Trail system', onchange: (e: Event) => { F.sys = (e.target as HTMLSelectElement).value; this.refreshPanel(true); } }, h('option', { value: '' }, 'Any trail system'), ...systems.map((s) => h('option', { value: s, selected: s === F.sys }, s)));
     return [chips(DIFF, F.diff, (v) => (F.diff = v)), chips(LEN, F.len, (v) => (F.len = v)), sel,
       h('p', { class: 'quiet' }, hits.length ? `${hits.length} matching trail${hits.length === 1 ? '' : 's'} in view${match.length > hits.length ? ` (${match.length} in all: zoom out or pan for the rest)` : ''}${hits.length > 20 ? ', longest first' : ''}.` : match.length ? `None in view; ${match.length} elsewhere: zoom out or pan.` : 'No trails match.'),
@@ -243,7 +275,7 @@ export class App {
     if (!shops.length) return [h('p', { class: 'quiet' }, 'No bike shops on this map yet.')];
     const dist = (m: number) => (METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609).toFixed(1)} mi`);
     const nearest = (p: { x: number; north: number }) => heads.reduce<{ n: string; d: number } | null>((b, t) => { const d = Math.hypot(t.x - p.x, t.north - p.north); return !b || d < b.d ? { n: t.named ? t.n : 'a trailhead', d } : b; }, null);
-    const row = (p: (typeof P)[number]) => { const t = nearest(p); return h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
+    const row = (p: (typeof P)[number]) => { const t = nearest(p), i = P.indexOf(p); return h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n), h('em', {}, t ? `${dist(t.d)} from ${t.n}` : p.k)); };
     const V = this.view(), seen = shops.filter((p) => V.sees(p.x, -p.north)), mid = (p: (typeof P)[number]) => Math.hypot(p.x - V.cx, -p.north - V.cz);
     const rent = seen.filter((p) => p.rent).sort((a, b) => mid(a) - mid(b)), other = seen.filter((p) => !p.rent).sort((a, b) => mid(a) - mid(b)), out = shops.length - seen.length;
     return [
@@ -256,14 +288,40 @@ export class App {
       h('p', { class: 'quiet' }, 'From OpenStreetMap. Distances are straight-line to the nearest trailhead. Know a shop that rents? Mark it in OpenStreetMap ("rents bicycles") and it shows here after the next bake.')];
   }
 
-  /** Coffee, breweries and food nearest the square (or the view), switched on and listed. */
+  /** Coffee, breweries and food around the middle of the view, wherever that is; when the view holds none, the closest beyond it. */
   private eatCard(): (Node | null)[] {
-    const P = this.hooks.places?.list ?? [], V = this.view(), all = P.filter((p) => p.named && ['coffee', 'drinks', 'food'].includes(p.layer ?? ''));
-    if (!all.length) return [h('p', { class: 'quiet' }, 'No coffee, breweries or food on this map yet.')];
-    const seen = all.filter((p) => V.sees(p.x, -p.north)), near = seen.map((p) => ({ p, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).sort((a, b) => a.d - b.d).slice(0, 30);
-    if (!near.length) return [h('p', { class: 'quiet' }, 'None in view: zoom out or pan to find coffee, breweries and food.')];
-    return [h('p', { class: 'quiet' }, `${seen.length} in view${seen.length > near.length ? `, the ${near.length} nearest the middle of the map shown` : ', nearest the middle of the map first'}. Distances from the middle.`),
-      h('div', { class: 'xlist' }, ...near.map(({ p, d }) => h('button', { onclick: () => this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, true) }, h('span', {}, p.n), h('em', {}, `${p.k} · ${METRIC ? `${(d / 1000).toFixed(1)} km` : `${(d / 1609).toFixed(1)} mi`}`))))];
+    const P = this.hooks.places?.list ?? [], V = this.view(), KINDS: [string, string][] = [['any', 'All'], ['coffee', 'Coffee'], ['drinks', 'Drinks'], ['food', 'Food']];
+    const all = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
+    const chips = h('div', { class: 'chips' }, ...KINDS.map(([v, n]) => h('button', { class: v === this.eatKind ? 'on' : '', onclick: () => { this.eatKind = v; this.hooks.focus?.(v === 'any' ? App.FOCUS.eat : [v]); this.refreshPanel(true); } }, n)));
+    if (!all.length) return [chips, h('p', { class: 'quiet' }, 'None on this map yet.')];
+    const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.slice(0, 30) : all.slice(0, 6);
+    return [chips, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'),
+      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, this.byTrail(i)].filter(Boolean).join(' · '))), h('em', {}, this.far(d)))))];
+  }
+  /** On a place opened while a list such as Eat and drink has the map's focus: the way back to that list. */
+  private backTo(): Node | null { const id = this.focusOf, x = id ? (CITY.explore ?? []).find((e) => e.id === id) : null; return x ? h('button', { class: 'back', onclick: () => this.select({ t: 'intent', id: x.id }) }, `‹ ${x.label}`) : null; }
+  private eatKind = 'any';
+  private far(m: number) { return METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.34).toFixed(1)} mi`; }
+  /** The named trail a place is close to, in words, as a rider would want to know; nothing beyond half a mile. Straight-line. */
+  private byTrail(i: number): string | null {
+    const T = this.hooks.trails, p = this.hooks.places?.list[i]; if (!T?.list.length || !p) return null; const had = this.trailBy.get(i); if (had !== undefined) return had;
+    const t = T.near(p.x, -p.north, 800, true), s = t ? (t.d < 60 ? `right by ${T.list[t.i].n}` : `${this.far(Math.max(t.d, 161))} from ${T.list[t.i].n}`) : null; this.trailBy.set(i, s); return s;
+  }
+  private trailBy = new Map<number, string | null>();
+  /** Open a place from a list. The map stays put unless the place is off the screen or under a panel. */
+  private openPlace(i: number) {
+    const p = this.hooks.places?.list[i]; if (!p) return; const v = new THREE.Vector3(p.x, this.en.city.height(p.x, -p.north), -p.north), el = this.en.r.domElement, R = el.getBoundingClientRect(), on = this.view().sees(p.x, -p.north); v.project(this.en.rig.cam);
+    const clear = on && document.elementFromPoint(R.left + ((v.x + 1) / 2) * R.width, R.top + ((1 - v.y) / 2) * R.height) === el;
+    this.select({ t: 'place', name: p.n, kind: p.k, x: p.x, z: -p.north, text: p.text, more: p.web }, !clear);
+  }
+  /** The place under the pointer on the map, or none: its marker grows and its row in an open list lights up. */
+  pointAt(i: number | null) {
+    const P = this.hooks.places; if (!P || P.lit === i) return; P.light(i); for (const b of this.panel.querySelectorAll<HTMLElement>('[data-p]')) { const on = b.dataset.p === String(i); b.classList.toggle('lit', on); if (on) b.scrollIntoView({ block: 'nearest' }); }
+  }
+  /** And the other way round: a row pointed at, or reached with the keyboard, grows its marker on the map. */
+  private listLinks() {
+    const at = (e: Event) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-p]'); this.pointAt(b ? Number(b.dataset.p) : null); };
+    this.panel.addEventListener('pointerover', at); this.panel.addEventListener('focusin', at); this.panel.addEventListener('pointerleave', () => this.pointAt(null));
   }
 
   /** The trail's height along its main line: an area chart with a hover readout that also marks the spot on the map. */
@@ -297,20 +355,20 @@ export class App {
   /** A trail's card: what a rider wants to know first, and where the facts come from. */
   private trail(id: number): (Node | null)[] {
     const T = this.hooks.trails, t = T?.list[id]; if (!T || !t) return [h('p', { class: 'gone' }, 'This trail is not on the map.')];
-    const DIFF: Record<string, string> = { '0': 'Easiest', '1': 'Easy', '2': 'Intermediate', '3': 'Difficult', '4': 'Extremely difficult' };
     const KIND: Record<string, string> = { mtb: 'Mountain bike trail', 'natural surface': 'Natural surface trail', 'paved bike trail': 'Paved trail', 'paved path': 'Paved path', track: 'Track', 'path, surface unknown': 'Path' };
-    const dirt = t.kind === 'mtb' || t.kind === 'natural surface', st = T.stats(id), cap = (v?: string) => (v ? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : null);
+    const dirt = isDirt(t), st = T.stats(id), cap = (v?: string) => (v ? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : null);
     const len = METRIC ? `${t.km.toFixed(1)} km` : `${(t.km * 0.621371).toFixed(1)} mi`;
     return [h('p', { class: 'kick' }, t.sys || KIND[t.kind] || 'Trail'), h('h2', {}, t.n),
-      h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFF[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
-        this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', t.oneway ? 'Yes, ride it one way' : null)].filter(Boolean) as Node[])),
+      h('dl', {}, ...([this.row('Difficulty', dirt ? (t.imba ? DIFFICULTY[t.imba] ?? t.imba : 'Not yet rated') : null), this.row('Length', len), this.row('Climb', `${height(st.climb)} up, ${height(st.descent)} down`),
+        this.row('Surface', cap(t.surf)), this.row('Kind', KIND[t.kind] ?? cap(t.kind)), this.row('One way', T.oneWay(id))].filter(Boolean) as Node[])),
       this.profileChart(T.profile(id)),
-      this.hooks.ride ? h('div', { class: 'acts' }, h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail')) : null,
+      h('div', { class: 'acts' }, this.hooks.ride ? h('button', { onclick: () => this.hooks.ride!.start(id) }, 'Ride this trail') : null, this.addButton()),
+      this.adding ? h('p', { class: 'quiet' }, 'Pick more trails on the map to add them.') : null,
       t.osm ? h('p', {}, h('a', { href: `https://www.openstreetmap.org/way/${t.osm}`, target: '_blank', rel: 'noopener' }, 'This trail on OpenStreetMap')) : null,
       h('p', { class: 'quiet' }, st.measured ? 'Trail data © OpenStreetMap contributors. Climb from the USGS LiDAR survey, counted like a GPS app.' : 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];
   }
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] {
-    if (s.t === 'place') return [h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
+    if (s.t === 'place') return [this.backTo(), h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
       s.img ? h('img', { class: 'stopimg', src: s.img[0], alt: s.img[1] || '', loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).remove() }) : null,
       ...(s.text ? s.text.split(/\n\n+/).map((t) => h('p', { class: 'stoptext' }, t)) : []),
       s.next ? h('p', { class: 'prov soft' }, 'On to the next stop: ', s.next) : null,
@@ -521,4 +579,4 @@ export class App {
     const [n, p] = some(VIEWS); rig.flyTo({ ...p, az: p.az! + (R() - 0.5) * 30 }, 7); this.caption(n); setTimeout(() => { if (this.ambient) rig.drift = R() < 0.5 ? 0.9 : -0.9; }, 7200);
   }
 }
-export const VIEWS: [string, Partial<Pose>][] = CITY.places ?? [];
+export const VIEWS = CITY.places ?? [];
