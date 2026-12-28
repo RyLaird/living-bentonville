@@ -658,6 +658,14 @@
       "rack": true,
       "singletrack": true,
       "road": false
+    },
+    {
+      "match": "node/12485130697",
+      "_name": "Chick-fil-A",
+      "pick": "yes",
+      "during": true,
+      "singletrack": true,
+      "road": false
     }
   ]
 }
