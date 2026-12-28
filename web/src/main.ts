@@ -3,6 +3,7 @@ import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
 import { Overlays } from './live/overlays.ts';
 import { Trails, brief } from './live/trails.ts';
+import { DayLine } from './live/day.ts';
 import { Places } from './live/places.ts';
 import { TrailRide } from './live/ride.ts';
 import './style.css';
@@ -72,7 +73,7 @@ const ride = new TrailRide(en.scene, en.rig, (x, z) => en.city.height(x, z), tra
 const places = new Places(en.top, (x, z) => en.city.height(x, z), () => en.night); en.onFrame.push((dt) => places.frame(dt));
 // names beside markers, only for places whose layer is on; made again whenever a layer is switched
 const layerOn = (id?: string) => !id || (LAYERS.find((l) => l.overlay === id)?.on ?? true);
-const placeNames = () => { const ns = places.style?.names; if (!ns) return; const F = places.focused, C = places.context; labels.add(places.list.filter((p) => p.named && layerOn(p.layer) && (!F || F.includes(p.layer ?? '') || C.includes(p.layer ?? ''))).map((p) => { const sign = places.shape(p.layer) === 'sign'; return { n: p.n, x: p.x, z: -p.north, rank: sign ? 50 : 60, cls: 'poi', lo: 0, hi: sign ? ns.trailheadZoom ?? 2 : ns.zoom ?? 1.2, dx: sign ? 20 : 16, dy: sign ? -28 : -22 }; }), 'places'); };
+const placeNames = () => { const ns = places.style?.names; if (!ns) return; const F = places.focused, C = places.context; labels.add(places.list.filter((p, i) => p.named && !places.veiled.has(i) && layerOn(p.layer) && (!F || F.includes(p.layer ?? '') || C.includes(p.layer ?? ''))).map((p) => { const sign = places.shape(p.layer) === 'sign'; return { n: p.n, x: p.x, z: -p.north, rank: sign ? 50 : 60, cls: 'poi', lo: 0, hi: sign ? ns.trailheadZoom ?? 2 : ns.zoom ?? 1.2, dx: sign ? 20 : 16, dy: sign ? -28 : -22 }; }), 'places'); };
 void places.load().then((any) => { if (any) placeNames(); });
 // the place under the pointer: its marker as drawn when there are markers, else near the ground point
 const placeAt = (e: PointerEvent | MouseEvent) => { if (!places.list.length) return null; const [x, y] = at(e), s = places.pickScreen(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight, FINGER.matches ? 12 : 0); if (s != null || places.style) return s; const g = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return g ? places.pick(g.x, g.z, Math.min(250, Math.max(8, en.mpp * 12))) : null; };
@@ -81,7 +82,11 @@ const trailAt = (e: PointerEvent | MouseEvent) => { if (!trails.list.length) ret
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z), () => ({ dist: en.rig.pose.dist, night: en.night, fade: trails.fade })); // trail system names, while any trail layer is on
 const systemNames = () => labels.add(LAYERS.some((l) => l.on && l.overlay && /^(mtb-|paved$)/.test(l.overlay)) || !overlays.labels.length ? overlays.labels.map((l) => ({ n: l.n, x: l.x, z: -l.north, rank: 14 - Math.min(6, (l.size ?? 0) / 10), cls: 'area', lo: 0.45, hi: 7 + Math.min(10, (l.size ?? 0) / 8) })) : [], 'overlays');
 void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNames(); }); en.onFrame.push(() => overlays.frame());
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); trailNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); } }); app.learnYears(); app.renderExplore(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const dayLine = new DayLine(en.top, (x, z) => en.city.height(x, z));
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); trailNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); }, veil: (ids) => { places.veil(ids); placeNames(); }, day: (ids, way) => {
+  // a dealt day: its places numbered, named and joined, every other place faded
+  const ps = (ids ?? []).map((i) => places.list[i]); places.number(ids ?? []); dayLine.show(way ?? ps.slice(1).map((p, k) => ({ line: [ps[k].x, ps[k].north, p.x, p.north], arc: true, color: '' }))); labels.add(ps.map((p) => ({ n: p.n, x: p.x, z: -p.north, rank: 1, cls: 'poi', lo: 0, hi: 60, dx: 18, dy: -28 })), 'day');
+} }); app.learnYears(); app.renderExplore(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
 fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };

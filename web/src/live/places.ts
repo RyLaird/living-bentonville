@@ -12,7 +12,8 @@ import { LAYERS } from './layers.ts';
  * on a canvas for each kind and each size it is shown at, so it stays sharp when it grows, and shown as screen-sized
  * sprites, tip on the ground, dimmed a little after dark. The scene given is drawn over the finished picture (engine `top`).
  */
-export interface MapPlace { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; text?: string; web?: string; osm?: string; /** a bike shop or station known to rent bikes */ rent?: boolean }
+export interface MapPlace { n: string; named?: boolean; k: string; layer?: string; x: number; north: number; text?: string; web?: string; osm?: string; /** a bike shop or station known to rent bikes */ rent?: boolean; /** what someone local says about it, for riders (places_local.json); every part may be missing */ rate?: PlaceRate; /** the parts of `text`, for a card that sets them out: a local's own words, address, opening hours, what it cooks, and where the facts are from. Missing in a map baked before these were kept */ about?: { note?: string; addr?: string; hours?: string; food?: string; src: string } }
+export interface PlaceRate { /** "no" rules it out for riders */ pick?: 'favorite' | 'yes' | 'no'; bike?: number; /** easy to ride to; missing says nothing either way */ ride?: boolean; coffee?: boolean; local?: boolean; hangout?: boolean; singletrack?: boolean; /** a busy road to cross */ road?: boolean; during?: boolean; after?: boolean; patio?: boolean; rack?: boolean; /** fine in bike clothes, change first, or dress up */ dress?: 'bike' | 'clean' | 'dressy'; /** drinks it is good for: beer, wine, cocktails */ serves?: string[] }
 export interface PlaceStyle {
   groups?: Record<string, { pin?: string }>; edge?: string; icon?: string; night?: number;
   sign?: { board?: string; edge?: string; icon?: string };
@@ -58,7 +59,7 @@ export class Places {
   pick(x: number, z: number, tol: number): number | null {
     const n = -z; let best: number | null = null, bd = tol;
     for (let cx = Math.floor((x - tol) / CELL); cx <= Math.floor((x + tol) / CELL); cx++) for (let cn = Math.floor((n - tol) / CELL); cn <= Math.floor((n + tol) / CELL); cn++) for (const i of this.grid.get(cx * 65536 + cn) ?? []) {
-      const p = this.list[i], l = p.layer ? LAYERS.find((q) => q.overlay === p.layer) : null; if (l && !l.on) continue;
+      if (this.veiled.has(i)) continue; const p = this.list[i], l = p.layer ? LAYERS.find((q) => q.overlay === p.layer) : null; if (l && !l.on) continue;
       const d = Math.hypot(p.x - x, p.north - n); if (d < bd) { bd = d; best = i; }
     }
     return best;
@@ -70,7 +71,7 @@ export class Places {
     if (!this.sets.length || !this.height) return null; const v = new THREE.Vector3(); let best: number | null = null, bd = Infinity;
     const on = new Map(this.sets.map((s) => [s.layer, s.obj.visible]));
     this.list.forEach((p, i) => {
-      if (on.get(p.layer ?? '') === false) return; const sign = this.shape(p.layer) === 'sign', h = (sign ? SIGN_PX : PIN_PX) * this.size(p.layer) * this.grow(p.layer), w = h * (sign ? 0.8 : 0.75);
+      if (on.get(p.layer ?? '') === false || this.veiled.has(i)) return; const sign = this.shape(p.layer) === 'sign', h = (sign ? SIGN_PX : PIN_PX) * this.size(p.layer) * this.grow(p.layer), w = h * (sign ? 0.8 : 0.75);
       v.set(p.x, this.height!(p.x, -p.north) + 1, -p.north).project(cam); if (v.z > 1) return; const px = ((v.x + 1) / 2) * W, py = ((1 - v.y) / 2) * H;
       if (sx < px - w / 2 - pad || sx > px + w / 2 + pad || sy < py - h - pad || sy > py + 2 + pad) return; const d = Math.hypot(sx - px, sy - (py - h * 0.62)) * (this.focused && !this.focused.includes(p.layer ?? '') ? 3 : 1); if (d < bd) { bd = d; best = i; }
     });
@@ -88,11 +89,26 @@ export class Places {
     if (i === this.lit) return; if (this.lit != null) this.hide(this.lit, false); this.lit = i; const p = i == null ? null : this.list[i], s = p && this.sets.find((q) => q.layer === (p.layer ?? '')); this.lamp?.removeFromParent(); this.lamp?.geometry.dispose(); this.lamp?.material.dispose(); this.lamp = null; if (!p || !s || !this.scene || !this.height) return;
     this.lamp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([p.x, this.height(p.x, -p.north) + 1, -p.north], 3)), s.mat.clone()); this.lamp.material.map = s.tex(this.grow(p.layer) * LIT); this.lamp.renderOrder = 50; this.lamp.frustumCulled = false; this.lampT = 0; this.lampSet = s; this.scene.add(this.lamp); this.hide(i!, true);
   }
+  private dealt: THREE.Points[] = [];
+  /** Stand these places out at full size whatever the focus, each with its number above it, or none. */
+  number(ids: number[]) {
+    for (const o of this.dealt) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.PointsMaterial).dispose(); if (o.userData.own) (o.material as THREE.PointsMaterial).map?.dispose(); } this.dealt = [];
+    ids.forEach((i, k) => {
+      const p = this.list[i], s = p && this.sets.find((q) => q.layer === (p.layer ?? '')); if (!p || !s || !this.height || !this.scene) return; const at = [p.x, this.height(p.x, -p.north) + 1, -p.north], pin = s.px * FOCUS;
+      const R = 11, T = Math.ceil(pin + R * 2 + 3) * 2, D = DENSE(), c = document.createElement('canvas'); c.width = c.height = T * D; const g = c.getContext('2d')!; g.scale(D, D); g.translate(T / 2, T / 2 - pin - R - 1);
+      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fillStyle = '#f4efe1'; g.fill(); g.beginPath(); g.arc(0, 0, R - 2, 0, Math.PI * 2); g.fillStyle = '#8f3f2a'; g.fill(); g.fillStyle = '#fffdf6'; g.font = '700 12.5px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(k + 1), 0, 0.8);
+      const badge = new THREE.CanvasTexture(c); badge.colorSpace = THREE.NoColorSpace; badge.generateMipmaps = false; badge.minFilter = badge.magFilter = THREE.LinearFilter;
+      for (const [map, size, own] of [[s.tex(FOCUS), pin * 2, false], [badge, T, true]] as const) { const o = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.PointsMaterial({ map, size, sizeAttenuation: false, transparent: true, alphaTest: 0.01, depthTest: false, depthWrite: false })); o.renderOrder = own ? 52 : 51; o.frustumCulled = false; o.userData.own = own; this.scene.add(o); o.updateMatrixWorld(true); this.dealt.push(o); }
+    });
+  }
   /** The marker itself steps aside while its larger copy stands in for it. */
   private hide(i: number, on: boolean) {
     const p = this.list[i], s = this.sets.find((q) => q.layer === (p.layer ?? '')), k = s ? s.ps.indexOf(p) : -1; if (!s || k < 0) return;
-    const a = s.obj.geometry.getAttribute('position') as THREE.BufferAttribute; a.setY(k, on ? 1e7 : this.height!(p.x, -p.north) + 1); a.needsUpdate = true;
+    const a = s.obj.geometry.getAttribute('position') as THREE.BufferAttribute; a.setY(k, on || this.veiled.has(i) ? 1e7 : this.height!(p.x, -p.north) + 1); a.needsUpdate = true;
   }
+  /** Places left off the map for now, by index: what a filter in a list has ruled out. */
+  veiled: ReadonlySet<number> = new Set();
+  veil(ids: ReadonlySet<number>) { const was = this.veiled; this.veiled = ids; if (this.height) for (const i of new Set([...was, ...ids])) this.hide(i, i === this.lit); }
   lit: number | null = null; private lamp: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | null = null; private lampT = 0; private lampSet: { mat: THREE.PointsMaterial; obj: THREE.Points } | null = null;
   private size(layer?: string) { return (layer && this.style?.kinds?.[layer]?.size) || 1; }
   private grow(layer?: string) { return this.focused?.includes(layer ?? '') ? FOCUS : 1; }

@@ -11,6 +11,7 @@ map reads.
 | `trails_inventory.py` | OpenStreetMap extract | `trails.geojson`, `trail_areas.geojson` | yes (OSM) |
 | `trails_merge.py` | the two files above | `trails_merged.geojson`, `segments.geojson` | yes (OSM). It never reads OZ, and stops if an OZ field appears |
 | `trail_layers.py` | `segments.geojson`, `trails_merged.geojson` | `web/public/city/o/` (the map's trail layers) | yes (OSM). Stops if an OZ field appears |
+| `ride_graph.py` | the extract, `segments.geojson`, `trails_merged.geojson` | `web/public/city/o/ride.json.gz` (what Deal me a day finds its way on) | yes (OSM) |
 | `oz_compare.py` | OZ download + the OSM files | `compare.geojson`, `reports/` | **no**: checking only |
 
 All output is in `.geo/bentonville/`, which is not committed.
@@ -41,10 +42,25 @@ To refresh only the trails (seconds, no full bake), then reload the page:
 ```sh
 .geo/venv-world/bin/python cities/bentonville/bake/trails_merge.py
 .geo/venv-world/bin/python cities/bentonville/bake/trail_layers.py web/public/city
+.geo/venv-world/bin/python cities/bentonville/bake/ride_graph.py web/public/city
 ```
 
 The trail layers are under **Trails & nature** in the Layers panel (press L); places are under **Ride** and **Eat and drink**. Their look comes from
 `cities/bentonville/trail_style.json`; add a palette name to try another: `trail_layers.py web/public/city ozark`.
+
+## Rating places
+
+```sh
+npm run rate               # the cards
+npm run rate -- --check    # what is saved so far
+```
+
+Shows coffee, drinks and food places as cards to swipe, on this computer or a phone on the same Wi-Fi. Answers go straight into
+`places_local.json`; run `trail_layers.py` afterwards to put them on the map. The one choice
+`dress` says what a rider can show up in: `bike` (sweaty is fine), `clean` (change first) or `dressy`; `serves` lists beer, wine and cocktails; `ride` means easy to
+ride to. Whether singletrack is close and whether a busy road
+is in the way are guessed as the crow flies (`streets.py`, `../rate/ratings.ts`) and can be corrected on the card. The ratings
+are public like the rest of this repository, including the places ruled out.
 
 ## Running a check
 

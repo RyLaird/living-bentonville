@@ -8,8 +8,8 @@ import type { Fleet, Track } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
 import { iconPath } from '../live/world.ts';
 import { LAYERS, layer, layerOfEntity, layerOfEvent, saveLayers } from '../live/layers.ts';
-import { airSpeed, altitude, areaSqFt, boatSpeed, height, LOCALE, METRIC, speed, temp } from '../../../shared/units.ts';
-import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
+import { airSpeed, altitude, areaSqFt, boatSpeed, height, HM, LOCALE, METRIC, speed, temp } from '../../../shared/units.ts';
+import { ago, dayKey, fDay, fTime, fWhen, h, hourIn, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
 import type { Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
@@ -20,7 +20,11 @@ import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
 import { brief, DIFFICULTY, isDirt, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
-import type { Places } from '../live/places.ts';
+import type { MapPlace, Places } from '../live/places.ts';
+import { SIFTS, sifted, openFor, type Sift } from '../live/sift.ts';
+import { tagIcon, tagRow, tags, verdict } from './tags.ts';
+import { PACE, STAY, times, WayFinder, type DayWay } from '../live/dayway.ts'; import { legRow, RIDES } from './daylegs.ts';
+import { choices, deal, fromTrails, linked, STOPS, type Choice, type DayStretch, TASTES, tastesOf } from '../live/day.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
 const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY.home).hostname, 'localhost', '127.0.0.1'].includes(location.hostname); } catch { return false; } })();
@@ -36,9 +40,11 @@ const COMP = (d: number) => ['north', 'northeast', 'east', 'southeast', 'south',
 const TOUCH = matchMedia('(pointer: coarse)'), COMPACT = matchMedia('(max-width: 760px), (max-height: 500px)');
 const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: any) => { try { localStorage.setItem('lb.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
+const pairs = (l: number[]) => { const o: [number, number][] = []; for (let k = 0; k + 1 < l.length; k += 2) o.push([l[k], l[k + 1]]); return o; };
+
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); /** how many trails are selected, in the status line's place, so a selection is not forgotten while panning */ private picked = h('div', { class: 'picked', role: 'status', hidden: true }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void; /** take these places off the map, by index */ veil?: (ids: ReadonlySet<number>) => void; day?: (ids: number[] | null, way?: DayStretch[] | null) => void }) {
     this.opts = new DisplayOptions(en, this.panel); this.listLinks();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
@@ -76,7 +82,7 @@ export class App {
   }
   select(s: Sel | null, fly = false) {
     if (!(s?.t === 'intent' && s.id === 'see')) this.setArea(null);
-    const trails = s?.t === 'trail' ? s.ids ?? [s.id] : []; this.renderPicked(trails.length); this.hooks.trails?.highlight(trails); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area)))) this.hooks.trails?.light(null); if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    const trails = s?.t === 'trail' ? s.ids ?? [s.id] : []; this.renderPicked(trails.length); this.hooks.trails?.highlight(trails); if (s?.t !== 'trail') this.adding = false; this.hooks.trails?.mark(null); if (!(s?.t === 'intent' && (s.id === 'trails' || (s.id === 'see' && this.area))) && !(this.focusOf === 'eat' && this.eatMode === 'day' && (s?.t === 'place' || (s?.t === 'intent' && s.id === 'eat')))) { this.hooks.trails?.light(null); this.showDay(null); } if (!s || s.t === 'trail' || (s.t === 'intent' && s.id !== this.focusOf)) this.setFocus(null); if (s !== this.sel) this.panel.classList.remove('peek'); this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   /** While on, each trail clicked or tapped joins the selection (Shift-click or Cmd-click does the same at any time). */
   adding = false;
@@ -156,7 +162,7 @@ export class App {
   private static FOCUS: Record<string, string[]> = { rent: ['bike-shops'], eat: ['coffee', 'drinks', 'food'] };
   /** kinds of place kept as they are (not faded) while an intent has the focus: what its card refers to */
   private static CONTEXT: Record<string, string[]> = { rent: ['trailheads'] };
-  private setFocus(id: string | null) { this.focusOf = id; this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
+  private setFocus(id: string | null) { this.focusOf = id; this.sieve(new Set()); this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
   /** A test for "on screen now" (in front of the camera, inside the frame, not past the horizon) and the view's middle. */
   private view() {
     const cam = this.en.rig.cam, P = this.en.rig.pose, v = new THREE.Vector3(), far = P.dist * 2.1; cam.updateMatrixWorld();
@@ -182,7 +188,7 @@ export class App {
   private go(id: string) {
     const x = (CITY.explore ?? []).find((e) => e.id === id); if (!x) return;
     if (!x.later && id === 'rent') { for (const l of LAYERS) if (l.overlay && ['bike-shops', 'trailheads'].includes(l.overlay)) l.on = true; this.layerChange(); }
-    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); this.eatKind = 'any'; }
+    if (!x.later && id === 'eat') { for (const l of LAYERS) if (l.overlay && ['coffee', 'drinks', 'food'].includes(l.overlay)) l.on = true; this.layerChange(); this.eatKind = 'any'; this.dealDay(true); }
     this.select({ t: 'intent', id });
     if (!x.later && App.FOCUS[id]) { this.setFocus(id); if (id === 'rent') this.fit((this.hooks.places?.list ?? []).filter((p) => p.layer === 'bike-shops')); }
   }
@@ -191,7 +197,7 @@ export class App {
     if (!x || x.later) return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), h('p', { class: 'quiet' }, 'Coming soon.'), ...(TEXT.soon?.length ? [h('p', { class: 'quiet' }, h('button', { class: 'lk', onclick: () => this.toggle('about') }, 'See what else is coming'))] : [])];
     if (id === 'weather') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.outlook()];
     if (id === 'trails') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.finderCard()];
-    if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.eatCard()];
+    if (id === 'eat') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...(this.day ? [this.eatTabs()] : []), ...(this.day && this.eatMode === 'day' ? this.dayCard() : this.eatCard())];
     if (id === 'rent') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.rentCard()];
     if (id === 'see') return [h('p', { class: 'kick' }, 'I want to…'), h('h2', {}, title), ...this.areasCard()];
     return [h('h2', {}, title)];
@@ -268,16 +274,136 @@ export class App {
   /** Coffee, breweries and food around the middle of the view, wherever that is; when the view holds none, the closest beyond it. */
   private eatCard(): (Node | null)[] {
     const P = this.hooks.places?.list ?? [], V = this.view(), KINDS: [string, string][] = [['any', 'All'], ['coffee', 'Coffee'], ['drinks', 'Drinks'], ['food', 'Food']];
-    const all = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
-    const chips = h('div', { class: 'chips' }, ...KINDS.map(([v, n]) => h('button', { class: v === this.eatKind ? 'on' : '', onclick: () => { this.eatKind = v; this.hooks.focus?.(v === 'any' ? App.FOCUS.eat : [v]); this.refreshPanel(true); } }, n)));
-    if (!all.length) return [chips, h('p', { class: 'quiet' }, 'None on this map yet.')];
+    const kind = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
+    const [wd, min] = this.nowIn(), all = kind.filter(({ p }) => sifted(p, this.sift, wd, min)), eat = P.filter((p) => p.named && App.FOCUS.eat.includes(p.layer ?? ''));
+    const chips = h('div', { class: 'chips wish' }, ...KINDS.map(([v, n]) => h('button', { class: v === this.eatKind ? 'on' : '', onclick: () => { this.eatKind = v; this.hooks.focus?.(v === 'any' ? App.FOCUS.eat : [v]); this.refreshPanel(true); } }, n)));
+    const flip = (id: Sift) => { const on = new Set(this.sift); if (!on.delete(id)) on.add(id); this.sieve(on); this.refreshPanel(true); };
+    // a filter no place could ever answer to is not offered; "Open now" only needs hours to be listed somewhere
+    const sifts = h('div', { class: 'chips sift' }, ...SIFTS.filter((f) => this.sift.has(f.id) || eat.some((p) => (f.id === 'open' ? openFor(p, wd, min).state !== 'unknown' : sifted(p, new Set([f.id]), wd, min)))).map((f) => h('button', { class: this.sift.has(f.id) ? 'on' : '', 'aria-pressed': String(this.sift.has(f.id)), onclick: () => flip(f.id) }, tagIcon(f.icon, 15), f.name)));
+    const others = new Set([...this.sift].filter((id) => id !== 'open')), unsaid = this.sift.has('open') ? kind.filter(({ p }) => sifted(p, others, wd, min) && openFor(p, wd, min).state === 'unknown').length : 0;
+    const note = unsaid ? h('p', { class: 'quiet' }, `${unsaid} more ${unsaid === 1 ? 'has' : 'have'} no hours listed, so we can't say if ${unsaid === 1 ? "it's" : "they're"} open.`) : null;
+    if (!all.length) return [chips, sifts, h('p', { class: 'quiet' }, kind.length ? 'Nothing fits all of these. Turn a filter off to see more.' : 'None on this map yet.'), note];
     const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.slice(0, 30) : all.slice(0, 6);
-    return [chips, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'),
-      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, this.byTrail(i)].filter(Boolean).join(' · '))), h('em', {}, this.far(d)))))];
+    const when = (p: MapPlace) => { const o = openFor(p, wd, min); return o.state === 'open' ? (o.to! - o.from! >= 1440 ? 'open all day' : `open until ${this.hhmm(o.to!)}`) : o.state === 'closed' ? 'closed now' : null; };
+    return [chips, sifts, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'), note,
+      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, when(p), this.byTrail(i)].filter(Boolean).join(' · ')), tagRow(p)), h('em', {}, this.far(d)))))];
   }
+  private sift: ReadonlySet<Sift> = new Set();
+  /** Narrow Everything nearby, and take the pins that don't fit off the map with it. */
+  private sieve(on: ReadonlySet<Sift>) {
+    if (!on.size && !this.sift.size) return; this.sift = on; const [wd, min] = this.nowIn();
+    this.hooks.veil?.(new Set(on.size ? (this.hooks.places?.list ?? []).flatMap((p, i) => (App.FOCUS.eat.includes(p.layer ?? '') && !sifted(p, on, wd, min) ? [i] : [])) : []));
+  }
+  /** The weekday (0 Monday) and the minute of the day it is now in the city. */
+  private nowIn(): [number, number] { const now = Date.now(); return [['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: CITY.tz }).format(now)), Math.floor(hourIn(now) * 60)]; }
   /** On a place opened while a list such as Eat and drink has the map's focus: the way back to that list. */
   private backTo(): Node | null { const id = this.focusOf, x = id ? (CITY.explore ?? []).find((e) => e.id === id) : null; return x ? h('button', { class: 'back', onclick: () => this.select({ t: 'intent', id: x.id }) }, `‹ ${x.label}`) : null; }
   private eatKind = 'any';
+  // ---- Deal me a day: coffee, a stop partway and somewhere for after, dealt around one trail system and joined on the map
+  private eatMode: 'day' | 'near' = 'day'; private dayKey = '';
+  private day: { sys: string; systems: { n: string; km: number; ids: number[] }[]; start: number; all: Choice[][]; ids: (number | null)[] } | null = null;
+  private eatTabs() {
+    return h('div', { class: 'chips' }, ...([['day', 'Deal me a day'], ['near', 'Everything nearby']] as const).map(([v, n]) => h('button', { class: v === this.eatMode ? 'on' : '', 'aria-pressed': String(v === this.eatMode), onclick: () => {
+      if (v === this.eatMode) return; this.eatMode = v; if (v === 'near') { this.hooks.trails?.light(null); this.showDay(null); this.eatKind = 'any'; this.setFocus('eat'); } else this.sieve(new Set()); this.refreshPanel(true);
+    } }, n)));
+  }
+  /** The day a start time falls on: today while that hour is still ahead, else tomorrow. */
+  private dayOf(start: number) { const now = Date.now(), t = hourIn(now) * 60 <= start ? now : now + 864e5, wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: CITY.tz }).format(t); return { wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(wd), said: `${t === now ? 'Today' : 'Tomorrow'}, ${new Date(t).toLocaleDateString(LOCALE, { timeZone: CITY.tz, weekday: 'long' })}` }; }
+  private hhmm(m: number) { return new Date(Date.UTC(2026, 0, 1, 0, m % 1440)).toLocaleTimeString(LOCALE, { timeZone: 'UTC', ...HM }); }
+  /** Deal the three stops: the best of each at first, then a shuffle of the better ones. `sys` picks the trail system (the one nearest the view when none is set). */
+  private wants: { drive: boolean; tastes: string[]; /** to ride in all, in the city's own unit, and the hardest trail */ far: number; max: number } = { drive: false, tastes: [], far: METRIC ? 30 : 18, max: 2, ...get('day', {}) }; private pathBy: number[] | null = null; private viaBy: Record<string, ReturnType<typeof linked>> = {}; private tasting = false;
+  private want(w: Partial<App['wants']>) { this.wants = { ...this.wants, ...w }; put('day', this.wants); this.dealDay(true); this.refreshPanel(true); }
+  /** How the rider gets about, and what they feel like: both sway what is dealt. */
+  private wishes(): Node[] {
+    const W = this.wants, P = this.hooks.places!.list, eat = P.filter((p) => p.named && App.FOCUS.eat.includes(p.layer ?? '')), has = new Set(eat.flatMap(tastesOf)), list = [...TASTES.filter((t) => has.has(t.id)), { id: 'dry', name: 'No alcohol' }], on = list.filter((t) => W.tastes.includes(t.id));
+    const flip = (id: string) => { const was = W.tastes.includes(id), drink = (t: string) => TASTES.find((q) => q.id === t)?.for === 'drink'; this.want({ tastes: was ? W.tastes.filter((t) => t !== id) : [...W.tastes.filter((t) => (id === 'dry' ? !drink(t) : !(drink(id) && t === 'dry'))), id] }); };
+    const pick = (label: string, now: number, all: [number, string][], set: (v: number) => void) => h('select', { 'aria-label': label, onchange: (e: Event) => set(+(e.target as HTMLSelectElement).value) }, ...all.map(([v, n]) => h('option', { value: String(v), selected: v === now }, n))), unit = METRIC ? 'km' : 'miles';
+    return [h('div', { class: 'dayset even' }, pick('How far to ride', W.far, (METRIC ? [8, 14, 20, 30, 40, 60] : [5, 8, 12, 18, 25, 35]).map((v) => [v, `About ${v} ${unit}`]), (far) => this.want({ far })), pick('Hardest trail', W.max, [[1, 'Easy trails'], [2, 'To intermediate'], [3, 'To difficult'], [4, 'Any trail']], (max) => this.want({ max }))),
+      h('div', { class: 'chips wish' }, ...([[false, 'On the bike all day'], [true, 'Driving to the trail']] as const).map(([v, n]) => h('button', { class: v === W.drive ? 'on' : '', 'aria-pressed': String(v === W.drive), onclick: () => this.want({ drive: v }) }, n))),
+      h('button', { class: 'mood', 'aria-expanded': String(this.tasting), onclick: () => { this.tasting = !this.tasting; this.refreshPanel(true); } }, `In the mood for: ${on.length ? on.map((t) => t.name.toLowerCase()).join(', ') : 'anything'}`, h('i', {}, this.tasting ? 'Done' : 'Change')),
+      ...(this.tasting ? [h('div', { class: 'chips wish' }, ...list.map((t) => h('button', { class: W.tastes.includes(t.id) ? 'on' : '', 'aria-pressed': String(W.tastes.includes(t.id)), onclick: () => flip(t.id) }, t.name)))] : [])];
+  }
+  private dealDay(best: boolean, sys?: string, start?: number) {
+    const T = this.hooks.trails, P = this.hooks.places?.list ?? []; if (!T?.list.length || !P.length) return;
+    if (!this.day) {
+      const by = new Map<string, { n: string; km: number; ids: number[] }>(); T.list.forEach((t, i) => { if (!t.sys || !isDirt(t)) return; const s = by.get(t.sys) ?? { n: t.sys, km: 0, ids: [] }; s.km += t.km; s.ids.push(i); by.set(t.sys, s); });
+      const systems = [...by.values()].filter((s) => s.km >= 3).sort((a, b) => b.km - a.km); if (!systems.length) return; this.day = { sys: '', systems, start: 480, all: [], ids: [] };
+    }
+    const D = this.day; if (start !== undefined) D.start = start;
+    if (sys) D.sys = sys; else if (!D.sys) { const c = this.en.rig.goal, at = [{ x: c.x, north: -c.z }] as any; D.sys = D.systems.reduce((b, s) => { const d = fromTrails(at, s.ids.map((i) => T.list[i]))[0]; return d < b.d ? { n: s.n, d } : b; }, { n: '', d: Infinity }).n; }
+    const dist = fromTrails(P, D.systems.find((s) => s.n === D.sys)!.ids.map((i) => T.list[i])), wd = this.dayOf(D.start).wd;
+    this.pathBy ??= fromTrails(P, T.list.filter((t) => t.kind === 'paved bike trail'));
+    D.all = STOPS.map((_, k) => choices(P, dist, k, wd, D.start, { ...this.wants, after: [0, STAY[0] + (this.metres() * 0.6) / PACE, STAY[0] + STAY[1] + this.metres() / PACE], path: this.pathBy!, via: (this.viaBy[D.sys] ??= linked(P, CITY.rides?.links ?? [], T.list, D.sys, D.systems.find((s) => s.n === D.sys)!.ids.map((i) => T.list[i]), dist)) })); const was = D.ids.join();
+    for (let k = 0; k < 6; k++) { D.ids = deal(D.all, (n) => (best ? 0 : Math.floor(Math.random() * n))); if (best || D.ids.join() !== was) break; }
+  }
+  /** Swap one stop for the next that suits it. */
+  private another(k: number) { const D = this.day!, l = D.all[k].filter((c) => c.i === D.ids[k] || !D.ids.includes(c.i)); if (l.length < 2) return; D.ids[k] = l[(l.findIndex((c) => c.i === D.ids[k]) + 1) % l.length].i; this.refreshPanel(true); }
+  private showDay(ids: number[] | null, way: DayStretch[] | null = null) { const key = (ids?.join() ?? '') + (way ? '|' + this.wayKey : ''); if (key === this.dayKey) return; this.dayKey = key; this.hooks.day?.(ids, way); }
+  private metres() { return this.wants.far * (METRIC ? 1000 : 1609.344); }
+  private wayfinder = new WayFinder(); private ways = new Map<string, DayWay | null | 'busy'>(); private wayKey = ''; private legOpen = -1;
+  /** Where to leave the car: the trailhead nearest the system, or failing one the end of a trail of it nearest town. */
+  private head(sys: string, ids: number[]): { n: string; x: number; north: number } | null {
+    const T = this.hooks.trails!.list, own = ids.map((i) => T[i]), H = this.hooks.places!.list.filter((p) => p.layer === 'trailheads'), d = fromTrails(H, own), j = d.reduce((b, v, i) => (v < 400 && (b < 0 || v < d[b]) ? i : b), -1);
+    if (j >= 0) return { n: H[j].named ? H[j].n : `the ${sys} trailhead`, x: H[j].x, north: H[j].north }; let best: [number, number] | null = null; for (const t of own) for (const l of t.lines) if (!best || Math.hypot(l[0], l[1]) < Math.hypot(...best)) best = [l[0], l[1]]; return best && { n: sys, x: best[0], north: best[1] };
+  }
+  /** The way between the stops now dealt, asked for once; null while it is being worked out, or where the map has no ride network. */
+  private way(): DayWay | null {
+    const D = this.day!, W = this.wants, P = this.hooks.places!.list, key = (this.wayKey = [D.sys, W.drive, W.far, W.max, ...D.ids.map((i) => i ?? '-')].join('|')), had = this.ways.get(key); if (had !== undefined) return had === 'busy' ? null : had;
+    const at = (i: number | null) => (i == null ? null : { x: P[i].x, n: P[i].north }), hd = this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids), favor = (CITY.rides?.links ?? []).flatMap((l) => [...(l.ways ?? []), ...(l.trail ? [l.trail] : [])]);
+    if (this.ways.size > 40) this.ways.clear(); this.ways.set(key, 'busy'); this.legOpen = -1;
+    const done = (w: DayWay | null) => { this.ways.set(key, w); if (key === this.wayKey && this.sel?.t === 'intent' && this.sel.id === 'eat') this.refreshPanel(true); };
+    void this.wayfinder.find({ stops: D.ids.map(at), sys: D.sys, m: this.metres(), max: W.max, favor, drive: W.drive, head: hd ? { x: hd.x, n: hd.north } : undefined }).then(done, (e) => { console.warn(e); done(null); });
+    return null;
+  }
+  /** The day's stretches as the map draws them. */
+  private stretches(w: DayWay): DayStretch[] {
+    const D = this.day!, P = this.hooks.places!.list, hd = w.parts.some((p) => p.car) ? this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids) : null, at = (k: number) => { const p = k < 0 ? hd! : P[D.ids[k]!]; return [p.x, p.north]; }; let n = 0;
+    return w.parts.map((p) => (p.car ? { line: [...at(p.from), ...at(p.to)], arc: true, color: '' } : { line: p.legs.flatMap((l) => l.line), arc: false, color: RIDES[n++ % RIDES.length] }));
+  }
+  private dayCard(): (Node | null)[] {
+    const D = this.day!, T = this.hooks.trails!, P = this.hooks.places!.list, S = D.systems.find((s) => s.n === D.sys)!, got = D.ids.filter((i): i is number => i != null), again = () => { this.dealDay(false); this.refreshPanel(true); };
+    const w = this.way(), when = w ? times(w) : [null, null, null], busy = this.ways.get(this.wayKey) === 'busy';
+    if (this.sel?.t === 'intent' && this.sel.id === 'eat') { if (this.hooks.places!.focused?.[0] !== 'day') this.hooks.focus?.(['day'], ['trailheads']); /* no kind is called this: the dealt places stand out on their own */ const via = new Set(D.ids.map((i, k) => D.all[k].find((c) => c.i === i)?.via?.trail)), on = w ? [] : T.list.flatMap((t, i) => (via.has(t.n) || t.sys === D.sys ? [i] : [])); // once the way is known it stands alone, and every trail steps back
+      T.light(on.filter((i) => T.visible(T.list[i]))); this.showDay(got, w && this.stretches(w)); }
+    const len = METRIC ? `${S.km.toFixed(0)} km` : `${(S.km * 0.621371).toFixed(0)} mi`, stop = (k: number) => {
+      const i = D.ids[k], c = D.all[k].find((q) => q.i === i), p = i == null ? null : P[i], min = D.start + (when[k] ?? STAY[0] * +(k > 0) + STAY[1] * +(k > 1) + (this.metres() * (k === 1 ? 0.6 : +(k > 1))) / PACE), at = this.hhmm(Math.round(min / 5) * 5), shuts = c?.open.state === 'open' && min % 1440 > c.open.to! && c.open.to! > c.open.from!; if (!p || !c) return h('div', { class: 'stop' }, h('b', { class: 'none' }, '–'), h('div', {}, h('em', {}, `${STOPS[k].title} · about ${at}`), h('span', {}, this.wants.drive && k !== 1 ? 'Nothing good nearby' : 'Nothing good to ride to'), h('small', {}, this.wants.drive ? 'Bring something along: nothing we know of is close and open then.' : k === 1 ? 'Bring a snack for this one.' : 'Try "Driving to the trail" for places farther off.')));
+      return h('div', { class: 'stop' }, h('b', {}, String(got.indexOf(i!) + 1)), h('button', { 'data-p': i, onclick: () => this.openPlace(i!) }, h('em', {}, `${STOPS[k].title} · about ${at}`), h('span', {}, p.n), h('small', {}, [p.k, w ? null : c.d < 160 ? 'right by the trails' : `${this.far(c.d)} from the trails${c.via ? `, ${c.via.n}` : c.path ? ', by a paved path' : ''}`, c.open.state === 'open' ? (c.open.to! - c.open.from! >= 1440 ? 'open all day' : `${shuts ? 'closes before you get there, at' : 'open until'} ${this.hhmm(c.open.to!)}`) : 'hours not listed'].filter(Boolean).join(' · ')), tagRow(p, TASTES.filter((t) => this.wants.tastes.includes(t.id) && tastesOf(p).includes(t.id)))),
+        D.all[k].length > 1 ? h('button', { class: 'swap', title: 'Another', 'aria-label': `Another place for: ${STOPS[k].title}`, onclick: () => this.another(k) }, svg('M4 9h13l-3.500-3.500M20 15H7l3.500 3.500', 17)) : null);
+    };
+    return [
+      h('div', { class: 'dayset' }, h('select', { 'aria-label': 'Where to ride', onchange: (e: Event) => { this.dealDay(true, (e.target as HTMLSelectElement).value); this.refreshPanel(true); this.fitDay(); } }, ...D.systems.map((s) => h('option', { value: s.n, selected: s.n === D.sys }, `Ride ${s.n}`))),
+        h('select', { 'aria-label': 'Setting out at', onchange: (e: Event) => { this.dealDay(true, undefined, +(e.target as HTMLSelectElement).value); this.refreshPanel(true); } }, ...[360, 420, 480, 540, 600, 720, 840].map((m) => h('option', { value: String(m), selected: m === D.start }, this.hhmm(m))))),
+      ...this.wishes(),
+      h('p', { class: 'quiet' }, `${this.dayOf(D.start).said}. ${S.ids.length} trails, ${len}.`),
+      h('div', { class: 'day' }, ...this.dayRows(w, busy, stop)),
+      h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: again }, 'Deal again'), h('button', { onclick: () => this.fitDay() }, 'Show it all')),
+      CITY.rides?.notes?.[S.n] ? h('p', { class: 'says' }, CITY.rides.notes[S.n]) : null,
+      h('p', { class: 'quiet' }, w ? `${w.longer ? 'Longer than you asked: these trails are farther off. ' : ''}The way follows trails, paths and streets in OpenStreetMap. Check signs, closures and hours before you go.` : 'Distances are in a straight line, not a route. Check hours before you go.')];
+  }
+  /** The stops with the stretches ridden between them. */
+  private dayRows(w: DayWay | null, busy: boolean, stop: (k: number) => HTMLElement): HTMLElement[] {
+    if (!w) return [stop(0), ...(busy ? [h('p', { class: 'quiet finding' }, 'Finding the way between them…')] : []), stop(1), stop(2)];
+    const D = this.day!, hd = w.parts.some((p) => p.car) ? this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids) : null, lines = this.stretches(w), out: HTMLElement[] = []; let next = 0;
+    const upto = (k: number) => { while (next <= k) out.push(stop(next++)); };
+    w.parts.forEach((p, i) => { if (p.from >= 0) upto(p.from); out.push(legRow(p, { color: lines[i].color, open: this.legOpen === i, toggle: () => { this.legOpen = this.legOpen === i ? -1 : i; this.refreshPanel(true); }, see: () => this.fitTo(pairs(lines[i].line)), car: p.to < 0 ? `Drive to ${hd!.n}` : 'Drive on from the trail' })); if (p.to >= 0) upto(p.to); }); upto(2); return out;
+  }
+  /** Bring the whole day into view, its trails and its stops, in the part of the map no panel covers. */
+  private fitDay() {
+    const D = this.day, P = this.hooks.places?.list ?? [], T = this.hooks.trails; if (!D || !T) return;
+    const ps: [number, number][] = D.ids.flatMap((i) => (i == null ? [] : [[P[i].x, P[i].north] as [number, number]])), w = this.way(); if (w) { this.fitTo([...ps, ...this.stretches(w).flatMap((s) => pairs(s.line))]); return; }
+    for (const i of D.systems.find((s) => s.n === D.sys)?.ids ?? []) for (const l of T.list[i].lines) for (let k = 0; k + 1 < l.length; k += 8) ps.push([l[k], l[k + 1]]);
+    this.fitTo(ps);
+  }
+  private fitTo(ps: [number, number][]) {
+    if (!ps.length) return;
+    const el = this.en.r.domElement.getBoundingClientRect(), pan = this.panel.getBoundingClientRect(), menu = document.querySelector('.explore')?.getBoundingClientRect(), phone = COMPACT.matches;
+    const L = phone || !menu ? 24 : menu.right + 30, R = phone ? el.width - 24 : pan.left - 30, U = phone ? 190 : 110, B = phone ? Math.max(U + 80, pan.top - 24) : el.height - 60;
+    const tilt = 52, up = Math.sin((tilt * Math.PI) / 180), az = (this.en.rig.goal.az * Math.PI) / 180, c = Math.cos(az), s = Math.sin(az);
+    let r0 = Infinity, r1 = -Infinity, f0 = Infinity, f1 = -Infinity; for (const [x, n] of ps) { const r = x * c - n * s, f = x * s + n * c; r0 = Math.min(r0, r); r1 = Math.max(r1, r); f0 = Math.min(f0, f); f1 = Math.max(f1, f); }
+    const lens = 2 * Math.tan((this.en.rig.cam.fov * Math.PI) / 360), per = 1.1 * Math.max((r1 - r0) / Math.max(120, R - L), ((f1 - f0) * up) / Math.max(80, B - U)), dist = Math.min(30000, Math.max(1600, (per * el.height) / lens)), m = (dist * lens) / el.height;
+    const r = (r0 + r1) / 2 - ((L + R) / 2 - el.width / 2) * m, f = (f0 + f1) / 2 + (((U + B) / 2 - el.height / 2) * m) / up;
+    this.en.rig.flyTo({ x: r * c + f * s, z: -(f * c - r * s), dist, tilt });
+  }
   private far(m: number) { return METRIC ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.34).toFixed(1)} mi`; }
   /** The named trail a place is close to, in words, as a rider would want to know; nothing beyond half a mile. Straight-line. */
   private byTrail(i: number): string | null {
@@ -344,7 +470,19 @@ export class App {
       t.osm ? h('p', {}, h('a', { href: `https://www.openstreetmap.org/way/${t.osm}`, target: '_blank', rel: 'noopener' }, 'This trail on OpenStreetMap')) : null,
       h('p', { class: 'quiet' }, st.measured ? 'Trail data © OpenStreetMap contributors. Climb from the USGS LiDAR survey, counted like a GPS app.' : 'Trail data © OpenStreetMap contributors. Climb is estimated from the terrain model.')];
   }
+  /** Opening hours as people write them: "Mo-Fr 07:00-17:00" is "Mon–Fri 7:00 AM–5:00 PM". */
+  private hoursSaid(t: string) { return t.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su)\b/g, (d) => ({ Mo: 'Mon', Tu: 'Tue', We: 'Wed', Th: 'Thu', Fr: 'Fri', Sa: 'Sat', Su: 'Sun' })[d]!).replace(/\b(\d{1,2}):(\d{2})\b/g, (_, a, b) => this.hhmm(+a * 60 + +b)).replace(/\boff\b/g, 'closed').replace(/\s*-\s*/g, '\u2013').replace(/,(?=\S)/g, ', '); }
+  /** One of the map's own places: its name and the verdict, what a local says, how it fits a ride, then the plain facts. */
+  private placeCard(p: MapPlace): (Node | null)[] {
+    const a = p.about!, o = openFor(p, ...this.nowIn());
+    const open = o.state === 'open' ? h('span', { class: 'open' }, o.to! - o.from! >= 1440 ? 'Open all day' : `Open until ${this.hhmm(o.to!)}`) : o.state === 'closed' ? h('span', { class: 'shut' }, 'Closed now') : null, i = this.hooks.places!.list.indexOf(p), by = this.byTrail(i);
+    return [this.backTo(), h('div', { class: 'pc' }, h('p', { class: 'kick' }, [p.k, a.food && a.food !== p.k ? a.food : null].filter(Boolean).join(', ')), h('h2', {}, p.n),
+      h('div', { class: 'pcline' }, verdict(p), open), a.note ? h('p', { class: 'said' }, a.note) : null, ...tags(p),
+      h('dl', {}, ...([['Trails', by && by[0].toUpperCase() + by.slice(1)], ['Address', a.addr], ['Hours', a.hours && this.hoursSaid(a.hours)]] as const).filter(([, v]) => v).map(([k, v]) => this.row(k, v!))),
+      p.web && safeUrl(p.web) ? h('p', { class: 'credits' }, h('a', { href: p.web, target: '_blank', rel: 'noopener noreferrer' }, 'Visit their website')) : null, h('p', { class: 'prov soft' }, a.src))];
+  }
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] {
+    const mine = s.t === 'place' ? this.hooks.places?.list.find((p) => p.x === s.x && p.north === -s.z && p.n === s.name) : null; if (mine?.about) return this.placeCard(mine);
     if (s.t === 'place') return [this.backTo(), h('p', { class: 'kick' }, s.kind), h('h2', {}, s.name),
       s.img ? h('img', { class: 'stopimg', src: s.img[0], alt: s.img[1] || '', loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).remove() }) : null,
       ...(s.text ? s.text.split(/\n\n+/).map((t) => h('p', { class: 'stoptext' }, t)) : []),
