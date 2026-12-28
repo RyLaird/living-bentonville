@@ -273,6 +273,8 @@ for L in (json.load(open(LOCAL, encoding='utf8')).get('places', []) if os.path.e
         r = {k: L[k] for k in RATE if L.get(k) not in (None, '', [])}
         if r: e['rate'] = {**e.get('rate', {}), **r}
         if e['_src'] == 'osm': e['_src'] = 'osm+ours'
+SOURCE = {'osm': 'Map data © OpenStreetMap contributors.', 'ours': 'Added by Ride Bentonville.',
+          'osm+ours': 'Map data © OpenStreetMap contributors, updated by Ride Bentonville.'}
 def card_text(e):
     lines = [v for v in (e.get('_note'), e['_addr'], e['_hours'] and 'Hours: ' + e['_hours'], e['_cuisine']) if v]
     r = e.get('rate', {})
@@ -290,11 +292,12 @@ def card_text(e):
     wear = {'bike': 'Come as you are, bike clothes and all', 'clean': 'Change out of your bike clothes first', 'dressy': 'A place to dress up for'}.get(r.get('dress'))
     if wear: lines.append(wear)
     if r.get('road'): lines.append('By bike: a busy road to cross')
-    lines.append({'osm': 'Map data © OpenStreetMap contributors.', 'ours': 'Added by Ride Bentonville.',
-                  'osm+ours': 'Map data © OpenStreetMap contributors, updated by Ride Bentonville.'}[e['_src']])
+    lines.append(SOURCE[e['_src']])
     return '\n\n'.join(lines)
 for e in places:
     e['text'] = card_text(e)
+    # the same facts apart, for the card that sets them out by weight (web/src/ui/app.ts place())
+    e['about'] = {k: v for k, v in (('note', e.get('_note')), ('addr', e['_addr']), ('hours', e['_hours']), ('food', e['_cuisine']), ('src', SOURCE[e['_src']])) if v}
     for k in [k for k in e if k.startswith('_')]: del e[k]
 # the engine draws these as pins (web/src/live/places.ts), styled from trail_style.json -> places; the overlay layers
 # only carry the switch in the Layers panel, with the pin's colour and shape for its legend
