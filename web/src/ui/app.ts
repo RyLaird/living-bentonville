@@ -21,7 +21,7 @@ import type { Tours } from '../live/tours.ts';
 import { brief, DIFFICULTY, isDirt, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { MapPlace, Places } from '../live/places.ts';
-import { SIFTS, sifted, openFor, type Sift } from '../live/sift.ts';
+import { rankOf, SIFTS, sifted, openFor, type Sift } from '../live/sift.ts';
 import { tagIcon, tagRow, tags, verdict } from './tags.ts';
 import { PACE, STAY, times, WayFinder, type DayWay } from '../live/dayway.ts'; import { legRow, RIDES } from './daylegs.ts';
 import { choices, deal, fromTrails, linked, STOPS, type Choice, type DayStretch, TASTES, tastesOf } from '../live/day.ts';
@@ -283,9 +283,9 @@ export class App {
     const others = new Set([...this.sift].filter((id) => id !== 'open')), unsaid = this.sift.has('open') ? kind.filter(({ p }) => sifted(p, others, wd, min) && openFor(p, wd, min).state === 'unknown').length : 0;
     const note = unsaid ? h('p', { class: 'quiet' }, `${unsaid} more ${unsaid === 1 ? 'has' : 'have'} no hours listed, so we can't say if ${unsaid === 1 ? "it's" : "they're"} open.`) : null;
     if (!all.length) return [chips, sifts, h('p', { class: 'quiet' }, kind.length ? 'Nothing fits all of these. Turn a filter off to see more.' : 'None on this map yet.'), note];
-    const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.slice(0, 30) : all.slice(0, 6);
+    const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.sort((a, b) => rankOf(a.p) - rankOf(b.p) || a.d - b.d).slice(0, 30) : all.sort((a, b) => +(rankOf(a.p) > 1) - +(rankOf(b.p) > 1) || a.d - b.d).slice(0, 6);
     const when = (p: MapPlace) => { const o = openFor(p, wd, min); return o.state === 'open' ? (o.to! - o.from! >= 1440 ? 'open all day' : `open until ${this.hhmm(o.to!)}`) : o.state === 'closed' ? 'closed now' : null; };
-    return [chips, sifts, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'), note,
+    return [chips, sifts, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, ${near.length} shown` : ''}. Local picks first, chains last.` : 'None in view. The closest from here:'), note,
       h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, when(p), this.byTrail(i)].filter(Boolean).join(' · ')), tagRow(p)), h('em', {}, this.far(d)))))];
   }
   private sift: ReadonlySet<Sift> = new Set();

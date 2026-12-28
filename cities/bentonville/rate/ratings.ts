@@ -55,6 +55,12 @@ export function clean(v: unknown): Rating | null {
   return r;
 }
 
+/** Where someone says a place is: "36.41, -94.22" as the map's option-click copies it. Null when it is not a spot in this part of the world. */
+export function spot(at: unknown): { lat: number; lon: number } | null {
+  const m = typeof at === 'string' && /^\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(at); if (!m) return null;
+  const lat = +m[1], lon = +m[2]; return lat > 36 && lat < 36.7 && lon > -94.7 && lon < -93.8 ? { lat, lon } : null;
+}
+
 /**
  * Put a rating in the list (changed in place): into the place's own entry when it has one, else a new entry by its
  * OpenStreetMap id. What else the entry says (address, website, hours) is kept. An empty rating takes the rating away,

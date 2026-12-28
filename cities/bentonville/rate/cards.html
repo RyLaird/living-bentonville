@@ -51,6 +51,8 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 .verdict small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--dim)}
 .verdict .yes{background:var(--ride)}.verdict .fav{background:var(--gold);color:var(--bark)}.verdict .fav small{color:#2a211bb0}
 #list{flex:1;min-height:0;overflow-y:auto}
+#list input{width:100%;padding:11px 13px;margin:0 0 8px;border-radius:10px;background:#f2eee514;box-shadow:inset 0 0 0 1px #f2eee533;font-size:16px;user-select:text;-webkit-user-select:text}#list input:focus{outline:2px solid #e9c98c;outline-offset:-2px}#list input::placeholder{color:var(--dim)}
+#list .add button{width:auto;border:0}#list .add>button{padding:11px 18px;border-radius:99px;background:#e9c98c;color:#1f1a14;font-weight:600}#list .add p{margin:0 0 12px;font-size:13px;color:var(--dim)}#list .add .chips{margin:0 0 8px}
 #list h2{margin:16px 0 4px;font:500 19px News,Georgia,serif}
 #list button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid #f2eee51a}
 #list .wear{margin:0 0 8px}#list .wear button{width:auto;padding:7px 12px;border:0;box-shadow:inset 0 0 0 1px #f2eee540;font-size:13px}#list .wear button[aria-pressed=true]{box-shadow:none}
@@ -66,7 +68,7 @@ h1{margin:0;font:500 27px/1.12 News,Georgia,serif;text-wrap:balance}
 <div id="app">
   <header>
     <button class="tab" data-kind="coffee">Coffee</button><button class="tab" data-kind="drinks">Drinks</button><button class="tab" data-kind="food">Food</button>
-    <button class="link" id="undo" disabled>Undo</button><button class="link" id="show">Rated</button>
+    <button class="link" id="undo" disabled>Undo</button><button class="link" id="show">Find</button>
   </header>
   <main id="stack"></main>
   <div id="list" hidden></div>
@@ -184,7 +186,7 @@ function changes(card, p, r) {
 
 function render() {
   for (const t of document.querySelectorAll('.tab')) { t.setAttribute('aria-pressed', t.dataset.kind === kind && !listing); }
-  $('#undo').disabled = !past.length || listing; $('#show').textContent = listing ? 'Cards' : 'Rated'; $('#stack').hidden = $('#verdict').hidden = listing; $('#list').hidden = !listing;
+  $('#undo').disabled = !past.length || listing; $('#show').textContent = listing ? 'Cards' : 'Find'; $('#stack').hidden = $('#verdict').hidden = listing; $('#list').hidden = !listing;
   const s = $('#stack'); s.textContent = ''; cur = queue[0] ?? null;
   if (listing) return drawList();
   $('#verdict').hidden = !cur;
@@ -197,9 +199,32 @@ function render() {
   if (queue[1]) { const n = build(queue[1]); n.classList.add('next'); n.inert = true; s.append(n); }
   const c = build(cur); s.append(c); drag(c); const n = all.filter((p) => p.layer === kind && p.rating.pick && !p.rating.retire).length; say(`${n} rated, ${queue.length} left`);
 }
+/** this place's card, on top of the pile */
+const open = (p) => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); };
+/** letters and digits only, so an apostrophe or a hyphen makes no difference */
+const bare = (t) => t.normalize('NFD').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+const VERDICT = { favorite: 'favorite', yes: 'good stop', no: 'ruled out' };
+/** find any place on the map by name, or add one the map does not have */
+function finder(L) {
+  const box = el('input'), hits = el('div'), rest = el('div'); box.type = 'search'; box.placeholder = 'Find any place by name'; box.setAttribute('aria-label', box.placeholder);
+  box.oninput = () => {
+    const t = bare(box.value); hits.textContent = ''; rest.hidden = t.length > 1; if (t.length < 2) return;
+    const found = all.filter((p) => !p.rating.retire && bare(p.n).includes(t)).sort((a, b) => bare(a.n).indexOf(t) - bare(b.n).indexOf(t) || a.square - b.square);
+    for (const p of found.slice(0, 12)) { const b = el('button', '', p.n); b.append(el('small', '', [p.k, p.addr, `${miles(p.square)} from the square`, VERDICT[p.rating.pick]].filter(Boolean).join(' · '))); b.onclick = () => open(p); hits.append(b); }
+    const add = el('button', '', `Not here? Add “${box.value.trim()}”`); add.onclick = () => adder(hits, box.value.trim()); hits.append(add);
+  };
+  L.append(box, hits, rest); return rest;
+}
+function adder(into, name) {
+  into.textContent = ''; const f = el('div', 'add'), title = el('input'), at = el('input'), row = el('div', 'chips wear'), go = el('button', 'chip', 'Add it and rate it'); let what = 'food';
+  title.value = name; title.setAttribute('aria-label', 'Name'); at.placeholder = 'Its spot, like 36.3726, -94.2088'; at.setAttribute('aria-label', 'Latitude and longitude');
+  for (const [k, t] of [['coffee', 'Coffee'], ['drinks', 'Drinks'], ['food', 'Food']]) { const b = el('button', 'chip', t); b.setAttribute('aria-pressed', k === what); b.onclick = () => { what = k; for (const q of row.children) q.setAttribute('aria-pressed', q === b); }; row.append(b); }
+  go.onclick = async () => { try { const { place } = await call('/add', { name: title.value, kind: what, at: at.value }); all.push(place); open(place); } catch (e) { say(e.message, true); } };
+  f.append(title, row, at, el('p', '', 'Option-click the spot on the map to copy this.'), go); into.append(f); at.focus();
+}
 function drawList() {
-  const L = $('#list'); L.textContent = ''; let any = false;
-  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => { listing = false; kind = p.layer; queue = [p, ...todo().filter((q) => q !== p)]; render(); }; L.append(b); if (wear) {
+  const page = $('#list'); page.textContent = ''; const L = finder(page); let any = false;
+  const part = (title, ps, wear) => { if (!ps.length) return; any = true; L.append(el('h2', '', `${title} (${ps.length})`)); for (const p of ps) { const b = el('button', '', p.n), on = CHIPS.filter(([k]) => p.rating[k]).map(([, t]) => t.toLowerCase()); if (p.rating.road) on.push('busy road to cross'); b.append(el('small', '', [p.k, ...on].join(', '))); if (wear) b.style.borderBottom = 0; b.onclick = () => open(p); L.append(b); if (wear) {
       // each tap builds on the last one saved, so quick taps do not undo each other
       const put = (change) => { lane = lane.then(async () => { try { await store([{ id: p.id, rating: { ...p.rating, ...change } }]); say(`${p.n} saved`); } catch (e) { if (listing) render(); say(e.message, true); } }); };
       const ride = el('button', 'chip', 'Easy to ride to'), more = el('div', 'chips wear'); ride.setAttribute('aria-pressed', !!p.rating.ride); ride.onclick = () => { const on = ride.getAttribute('aria-pressed') !== 'true'; ride.setAttribute('aria-pressed', on); put({ ride: on }); }; more.append(ride);

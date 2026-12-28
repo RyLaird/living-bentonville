@@ -28,6 +28,8 @@ export function tastesOf(p: MapPlace): string[] {
 
 /** How far from the trails a stop may be, in metres: ridden to with nothing known about it, ridden to along a paved bike path or because someone local vouches for it, and driven to. */
 const NEAR = 1200, RIDE = 5000, DRIVE = 16000, /** and how close to the path counts as beside it */ BESIDE = 250;
+/** what being a chain costs: more than any wish or rating can make up for */
+const CHAIN = 20;
 /** a place's opening hours: the "Hours:" line of its card */
 export const hoursOf = (p: MapPlace) => /(?:^|\n)Hours: (.+)/.exec(p.text ?? '')?.[1];
 
@@ -67,11 +69,13 @@ export function choices(places: MapPlace[], dist: number[], stop: number, day: n
     // lower is better: a kilometre from the trails weighs 1 on a bike, and what a local says about the place can outweigh a few
     const plain = (dist[i] / 1000) * (drive ? 0.2 : path ? 0.6 : 1), way = via && (S.id === 'during' ? (dist[i] / 1000) * 0.3 : via.cost);
     let s = Math.min(plain, way ?? plain) + (open.state === 'unknown' ? 0.4 : 0) + (S.id === 'during' ? (kind ? 2.5 : 0) : kind * 0.3) - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road && !drive ? 1 : 0);
-    if (S.id === 'before' && r.coffee) s -= 1; if ((S.id === 'during' && r.during) || (S.id === 'after' && r.after)) s -= 1.5; for (const k of ['local', 'hangout'] as const) if (r[k]) s -= 0.6; for (const k of ['singletrack', 'patio', 'rack'] as const) if (r[k]) s -= 0.3;
+    if (S.id === 'before' && r.coffee) s -= 1; if ((S.id === 'during' && r.during) || (S.id === 'after' && r.after)) s -= 1.5; if (r.local) s -= 1.2; if (r.hangout) s -= 0.6; for (const k of ['singletrack', 'patio', 'rack'] as const) if (r[k]) s -= 0.3;
     // before and during a ride people are in bike clothes; afterwards there may be time to change
     if (r.dress) s += { bike: -0.6, clean: S.id === 'after' ? 0.5 : 2, dressy: S.id === 'after' ? 1.5 : 4 }[r.dress] ?? 0;
     if (r.ride && !drive) s -= 1.5;
     if (p.k === 'Fast food' && !known) s += 1.5;
+    // a chain is dealt only where there is nothing else, even to someone who wished for what it sells
+    if (p.chain && !(r.pick === 'favorite' || r.pick === 'yes')) s += CHAIN;
     // a wish counts for more than any rating: who asks for pizza gets pizza where there is some
     if (ask.length) { const has = tastesOf(p); if (ask.some((t) => has.includes(t.id))) s -= 6; }
     out.push({ i, brand: `${p.layer} ${p.n.toLowerCase().replace(/^the /, '').split(/\s/)[0]}`, d: dist[i], path, via, open, s });
