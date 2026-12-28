@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { apply, type Baked, clean, crosses, type Entry, entryFor, guess, ratingOf, twins } from '../rate/ratings.ts';
+import { apply, type Baked, clean, crosses, type Entry, entryFor, guess, ratingOf, spot, twins } from '../rate/ratings.ts';
 
 const cafe: Baked = { n: 'Airship Coffee', k: 'Coffee', layer: 'coffee', x: 0, north: 0, osm: 'node/1' };
 
 describe('rating cards: saving', () => {
+  it('reads a spot as the map copies it, and only one around here', () => { expect(spot('36.41920, -94.22162')).toEqual({ lat: 36.4192, lon: -94.22162 }); for (const t of ['-94.2, 36.4', '36.4', 'here', 5]) expect(spot(t)).toBeNull(); });
   it('adds an entry by OpenStreetMap id, and rating again changes that one', () => {
     const L: Entry[] = []; apply(L, cafe, { pick: 'favorite', coffee: true }); apply(L, cafe, { pick: 'yes', local: true });
     expect(L).toEqual([{ match: 'node/1', _name: 'Airship Coffee', pick: 'yes', local: true }]);

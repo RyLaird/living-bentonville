@@ -13,7 +13,7 @@ npm run bake runs this (cities/bentonville/bake.sh). Run it alone after trails_m
 then reload the page.
 Plain Python: no libraries beyond the standard ones.
 """
-import gzip, hashlib, json, math, os, re, sys, time
+import collections, gzip, hashlib, json, math, os, re, sys, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 GEO = os.path.join(ROOT, '.geo', 'bentonville')
@@ -235,6 +235,7 @@ for f in raw:
     addr = ' '.join(v for v in (t.get('addr:housenumber'), t.get('addr:street')) if v)
     e = {'n': nm or what, 'named': bool(nm), 'k': what, 'layer': k, 'x': round(x, 1), 'north': round(n, 1), 'osm': t.get('osm', ''),
          '_addr': addr, '_hours': t.get('opening_hours', ''), '_cuisine': (t.get('cuisine') or '').replace('_', ' ').replace(';', ', ').capitalize(), '_src': 'osm'}
+    e['_brand'] = t.get('brand', '')
     if k == 'bike-shops' and (t.get('amenity') == 'bicycle_rental' or t.get('service:bicycle:rental') == 'yes'):
         e['rent'] = True
         if t.get('amenity') != 'bicycle_rental':
@@ -269,10 +270,23 @@ for L in (json.load(open(LOCAL, encoding='utf8')).get('places', []) if os.path.e
         if L.get('name'): e['n'], e['named'] = L['name'], True
         if L.get('what'): e['k'] = L['what']
         if L.get('web'): e['web'] = L['web']
+        if 'chain' in L: e['_chain'] = bool(L['chain'])
         e['_addr'] = L.get('addr', e['_addr']); e['_hours'] = L.get('hours', e['_hours']); e['_note'] = L.get('note', e.get('_note', ''))
         r = {k: L[k] for k in RATE if L.get(k) not in (None, '', [])}
         if r: e['rate'] = {**e.get('rate', {}), **r}
         if e['_src'] == 'osm': e['_src'] = 'osm+ours'
+# chains: a place mapped with a brand, or fast food under one name in several spots. What a rider here vouches for is
+# never one, nor are its other branches, so a local roaster with four shops stays local. "chain" in places_local.json has the last word
+def plain(n):
+    return re.sub(r'[^a-z0-9]+', '', n.lower())
+eats = [e for e in places if e['layer'] in ('coffee', 'drinks', 'food') and e['named']]
+branches = collections.Counter(plain(e['n']) for e in eats)
+vouched = {plain(v) for e in eats if e.get('rate', {}).get('pick') in ('favorite', 'yes') or e.get('rate', {}).get('local') for v in (e['n'], e.get('_brand', '')) if v}
+for e in eats:
+    names = {plain(e['n']), plain(e.get('_brand', ''))} - {''}
+    if e.get('_chain', (bool(e.get('_brand')) or (e['k'] == 'Fast food' and branches[plain(e['n'])] >= 3)) and not names & vouched):
+        e['chain'] = True
+print(f"  {sum(1 for e in eats if e.get('chain'))} of {len(eats)} places to eat and drink are chains, listed last")
 SOURCE = {'osm': 'Map data © OpenStreetMap contributors.', 'ours': 'Added by Ride Bentonville.',
           'osm+ours': 'Map data © OpenStreetMap contributors, updated by Ride Bentonville.'}
 def card_text(e):

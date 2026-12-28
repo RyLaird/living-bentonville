@@ -12,6 +12,9 @@ export type Sift = (typeof SIFTS)[number]['id'];
 /** Open at this weekday (0 Monday) and minute; unknown where no hours are listed or they can't be read. */
 export const openFor = (p: MapPlace, day: number, minute: number): Open => openAt(p.about?.hours ?? hoursOf(p), day, minute);
 
+/** Where a place stands in a list: 0 for what someone local vouches for, 1 for the rest, 2 for chains and what is ruled out for riders. */
+export const rankOf = (p: MapPlace) => (p.rate?.pick === 'favorite' || p.rate?.pick === 'yes' ? 0 : p.chain || p.rate?.pick === 'no' ? 2 : 1);
+
 /** Does the place have everything asked for? Unknown hours don't count as open, and a place ruled out for riders answers to no tag. */
 export function sifted(p: MapPlace, on: ReadonlySet<Sift>, day: number, minute: number): boolean {
   const r = p.rate ?? {};

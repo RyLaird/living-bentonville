@@ -34,6 +34,10 @@ describe('a dealt day', () => {
     expect(want(ps, 1, { tastes: ['wine', 'pizza'] })[0]).toBe('Slices'); expect(want(ps, 2, { tastes: ['wine', 'pizza'] })[0]).toBe('Cellar'); expect(want(ps, 2, { tastes: ['dry'] })).toEqual(['Grill', 'Slices']);
     expect(tastesOf(p('Any', 'drinks', 0, { rate: { serves: ['cocktails'] } }))).toEqual(['cocktails']); expect(tastesOf(p('Smoke', 'food', 0, { text: 'Barbecue' }))).toEqual(['barbecue']);
   });
+  it('deals a chain only where there is nothing else, whatever was wished for', () => {
+    const ps = [p('Golden', 'food', 20, { chain: true, k: 'Fast food', text: 'Burger' }), p('Diner', 'food', 1100), p('Kept', 'food', 900, { chain: true, rate: { pick: 'yes' } })];
+    expect(want(ps, 1, {})).toEqual(['Kept', 'Diner', 'Golden']); expect(want(ps, 1, { tastes: ['burgers'] }).at(-1)).toBe('Golden'); const all = [choices(ps, fromTrails(ps, trail), 1, 0, 480)]; expect(deal(all, (n) => n - 1)).not.toEqual([0]);
+  });
   it('never reshuffles into something much worse', () => { const c = (i: number, s: number) => ({ i, d: 0, s, path: false, open: { state: 'open' as const } }); expect(deal([[c(1, 0), c(2, 1), c(3, 4)]], (n) => n - 1)).toEqual([2]); });
   it('eats partway, asks for pizza and gets it, and does not send anyone to one coffee shop twice', () => {
     const fav = { pick: 'favorite' as const, coffee: true, local: true, hangout: true, during: true, after: true }, ps = [p('Bean North', 'coffee', 10, { rate: fav }), p('Bean South', 'coffee', 20, { rate: fav }), p('Lunch', 'food', 500, { rate: { pick: 'favorite', local: true, during: true } }), p('Pizza Place', 'food', 900), p('Bar', 'drinks', 10), p('Bike Bar', 'drinks', 10, { rate: fav })];

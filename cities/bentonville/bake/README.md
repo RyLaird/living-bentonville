@@ -56,7 +56,9 @@ npm run rate -- --check    # what is saved so far
 ```
 
 Shows coffee, drinks and food places as cards to swipe, on this computer or a phone on the same Wi-Fi. Answers go straight into
-`places_local.json`; run `trail_layers.py` afterwards to put them on the map. The one choice
+`places_local.json`; run `trail_layers.py` afterwards to put them on the map. **Find** looks up any place by name, to rate it or change its
+rating, and adds one the map does not have. Chains (a brand on OpenStreetMap, or fast food under one name in three places or more) are listed
+last and dealt only where there is nothing else, unless rated a favorite or good stop; `"chain": true` or `false` on a place settles it. The one choice
 `dress` says what a rider can show up in: `bike` (sweaty is fine), `clean` (change first) or `dressy`; `serves` lists beer, wine and cocktails; `ride` means easy to
 ride to. Whether singletrack is close and whether a busy road
 is in the way are guessed as the crow flies (`streets.py`, `../rate/ratings.ts`) and can be corrected on the card. The ratings

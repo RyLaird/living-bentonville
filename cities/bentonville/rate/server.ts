@@ -18,9 +18,9 @@ import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { toLat, toLon } from '../../../shared/geo.ts';
+import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
 import { loadEnv } from '../../../server/src/core/env.ts';
-import { apply, type Baked, clean, type Entry, entryFor, type Guess, guess, type Line, rated, ratingOf, type Rating, twins } from './ratings.ts';
+import { apply, type Baked, clean, type Entry, entryFor, type Guess, guess, type Line, rated, ratingOf, type Rating, spot, twins } from './ratings.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '../../..');
 loadEnv();
@@ -28,7 +28,7 @@ const PORT = +(process.env.RATE_PORT ?? 5180), KEY = process.env.RATE_KEY ?? ran
 const LOCAL = process.env.RATE_FILE ?? join(ROOT, 'cities/bentonville/places_local.json');
 const TILES = join(process.env.TILES_DIR ? resolve(ROOT, process.env.TILES_DIR) : join(ROOT, 'web/public'), 'city');
 const GEO = join(ROOT, '.geo/bentonville'), STREETS = join(GEO, 'streets.json'), LAYERS = join(GEO, 'osm/layers.pkl');
-const KINDS = ['coffee', 'drinks', 'food'];
+const KINDS = ['coffee', 'drinks', 'food'], KIND_NAMES: Record<string, string> = { coffee: 'Coffee', drinks: 'Brewery or bar', food: 'Food' };
 /** the small map on a card reaches this many metres from the place, at most */
 const VIEW_MAX = 3000;
 
@@ -89,13 +89,18 @@ function lookup(p: Baked, addr: string) {
   const town = towns.map((t) => ({ n: t.n, d: Math.hypot(t.x - p.x, t.north - p.north) })).sort((a, b) => a.d - b.d)[0]?.n ?? 'Bentonville';
   return [p.n, addr, town, 'AR'].filter(Boolean).join(' ');
 }
-function deck() {
-  const L = read().places;
-  return cards.map((p) => {
-    const id = idOf(p), e = entryFor(L, p), addr = typeof e?.addr === 'string' ? e.addr : addresses.get(id) ?? '';
-    return { id, n: p.n, k: p.k, layer: p.layer, addr, search: lookup(p, addr), square: Math.round(Math.hypot(p.x, p.north)), lat: +toLat(-p.north).toFixed(6), lon: +toLon(p.x).toFixed(6), branches: sameName(p), twins: cards.filter((q) => q !== p && twins(p, q)).map(idOf), guess: guesses.get(id), rating: ratingOf(e) };
-  }).sort((a, b) => a.square - b.square);
+function cardOf(p: Baked, L: Entry[]) {
+  const id = idOf(p), e = entryFor(L, p), addr = typeof e?.addr === 'string' ? e.addr : addresses.get(id) ?? '';
+  return { id, n: p.n, k: p.k, layer: p.layer, addr, search: lookup(p, addr), square: Math.round(Math.hypot(p.x, p.north)), lat: +toLat(-p.north).toFixed(6), lon: +toLon(p.x).toFixed(6), branches: sameName(p), twins: cards.filter((q) => q !== p && twins(p, q)).map(idOf), guess: guesses.get(id), rating: ratingOf(e) };
 }
+function deck() { const L = read().places; return cards.map((p) => cardOf(p, L)).sort((a, b) => a.square - b.square); }
+/** A place of our own (name, kind, lat, lon) that the last bake has not seen yet joins the cards. */
+function own(e: Entry): Baked | null {
+  if (e.match || e.retire || typeof e.name !== 'string' || !KINDS.includes(String(e.kind)) || typeof e.lat !== 'number' || typeof e.lon !== 'number') return null;
+  const p: Baked = { n: e.name, named: true, k: typeof e.what === 'string' ? e.what : KIND_NAMES[String(e.kind)], layer: String(e.kind), x: toX(e.lon), north: -toZ(e.lat), osm: '' };
+  if (byId.has(idOf(p))) return null; all.push(p); cards.push(p); byId.set(idOf(p), p); return p;
+}
+for (const e of read().places) own(e);
 
 /** What the file holds, for whoever wants to be sure. */
 function report() {
@@ -105,7 +110,7 @@ function report() {
 }
 if (process.argv.includes('--check')) { report(); process.exit(0); }
 const { streets, towns } = loadStreets() ?? { streets: [], towns: [] };
-{ const busy = streets.length ? streets.filter((s) => s.c <= 3 && !s.over).map((s) => s.l) : null; for (const p of cards) guesses.set(idOf(p), guess(p, dirt, paved, busy)); }
+const busyRoads = streets.length ? streets.filter((s) => s.c <= 3 && !s.over).map((s) => s.l) : null, think = (p: Baked) => guesses.set(idOf(p), guess(p, dirt, paved, busyRoads)); cards.forEach(think);
 
 // ---------------------------------------------------------------- http
 const FONTS: Record<string, string> = {
@@ -132,6 +137,12 @@ const server = createServer(async (req, res) => {
       for (const { p, r } of set) { if (!p || !r) return json(res, 400, { error: 'not a rating' }); apply(d.places, p, r, sameName(p)); }
       write(d); const now = read().places;
       return json(res, 200, { ratings: set.map(({ p }) => ({ id: idOf(p!), rating: ratingOf(entryFor(now, p!)) })) });
+    }
+    if (req.method === 'POST' && P === '/add') {
+      const b = await bodyOf(req), name = typeof b.name === 'string' ? b.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '', at = spot(b.at), kind = String(b.kind);
+      if (!name || !KINDS.includes(kind)) return json(res, 400, { error: 'Give it a name and a kind.' }); if (!at) return json(res, 400, { error: 'Paste the spot as the map copies it, like 36.3726, -94.2088.' });
+      const d = read(), e: Entry = { name, kind, ...at }; if (byId.has(`${kind}:${name}`) || d.places.some((q) => typeof q.name === 'string' && q.name.toLowerCase() === name.toLowerCase())) return json(res, 400, { error: `${name} is in your list already.` });
+      d.places.push(e); write(d); const p = own(e)!; think(p); return json(res, 200, { place: cardOf(p, read().places) });
     }
     json(res, 404, { error: 'not found' });
   } catch (e) { console.error(e); if (!res.headersSent) json(res, 500, { error: e instanceof Error ? e.message : 'failed' }); }
