@@ -8,10 +8,10 @@ import type { Trail } from './trails.ts';
 /** The stops of a day on the bike, in order: what each is for, the kinds of place that do for it, and minutes after setting out. */
 export const STOPS = [
   { id: 'before', title: 'Coffee first', layers: ['coffee'], after: 0 },
-  { id: 'during', title: 'Stop partway', layers: ['food', 'coffee'], after: 120 },
+  { id: 'during', title: 'Stop partway', layers: ['food', 'coffee', 'drinks'], after: 120 },
   { id: 'after', title: 'After the ride', layers: ['drinks', 'food'], after: 240 },
 ] as const;
-export interface Choice { /** the place's index */ i: number; /** metres from the nearest trail of the system, in a straight line */ d: number; /** beside a paved bike path */ path: boolean; /** on a way local riders use */ via?: Via; open: Open; /** lower suits better */ s: number }
+export interface Choice { /** the place's index */ i: number; /** its kind and the first word of its name: two branches of one coffee shop share it */ brand?: string; /** metres from the nearest trail of the system, in a straight line */ d: number; /** beside a paved bike path */ path: boolean; /** on a way local riders use */ via?: Via; open: Open; /** lower suits better */ s: number }
 /** What the rider would like. Everything may be left out: then it is a day spent on the bike, with no wishes. */
 export interface Wants { /** driving to the trail, so the stops before and after may be farther off */ drive?: boolean; tastes?: string[]; /** metres from each place to the nearest paved bike path */ path?: number[]; /** the ways local riders use, by place */ via?: (Via | null)[] }
 
@@ -58,26 +58,28 @@ export function choices(places: MapPlace[], dist: number[], stop: number, day: n
   // a drink is for after the ride; a meal is for partway, and for afterwards too unless a drink was asked for
   const wish = TASTES.filter((t) => tastes.includes(t.id)), drinks = wish.filter((t) => t.for === 'drink' && !dry), ask = S.id === 'before' ? [] : S.id === 'after' && drinks.length ? drinks : wish.filter((t) => t.for === 'meal');
   places.forEach((p, i) => {
-    const r = p.rate ?? {}, kind = (S.layers as readonly string[]).indexOf(p.layer ?? ''); if (!p.named || kind < 0 || r.pick === 'no' || (dry && p.layer === 'drinks')) return;
+    const r = p.rate ?? {}, kind = (S.layers as readonly string[]).indexOf(p.layer ?? ''); if (!p.named || kind < 0 || r.pick === 'no' || (dry && p.layer === 'drinks') || (S.id === 'during' && p.layer === 'drinks' && !r.during)) return;
     const path = (want.path?.[i] ?? Infinity) < BESIDE, via = (dist[i] <= (S.id === 'during' ? RIDE : DRIVE) && want.via?.[i]) || undefined, known = r.pick === 'favorite' || r.pick === 'yes' || !!r.ride || (r.bike ?? 0) >= 4 || (S.id === 'during' && !!r.during) || (S.id === 'after' && !!r.after);
     if (dist[i] > (drive || via ? DRIVE : known || path ? RIDE : NEAR) || (!drive && ((r.road && !known) || r.dress === 'dressy'))) return;
     const open = openAt(hoursOf(p), day, minute + S.after); if (open.state === 'closed') return;
+    // partway is for eating, so coffee, or a bar that someone local stops at mid-ride, comes after good food
     // lower is better: a kilometre from the trails weighs 1 on a bike, and what a local says about the place can outweigh a few
     const plain = (dist[i] / 1000) * (drive ? 0.2 : path ? 0.6 : 1), way = via && (S.id === 'during' ? (dist[i] / 1000) * 0.3 : via.cost);
-    let s = Math.min(plain, way ?? plain) + (open.state === 'unknown' ? 0.4 : 0) + kind * 0.3 - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road && !drive ? 1 : 0);
+    let s = Math.min(plain, way ?? plain) + (open.state === 'unknown' ? 0.4 : 0) + (S.id === 'during' ? (kind ? 2.5 : 0) : kind * 0.3) - (r.bike ? (Number(r.bike) - 3) * 0.4 : 0) - (r.pick === 'favorite' ? 2 : r.pick === 'yes' ? 0.6 : 0) + (r.road && !drive ? 1 : 0);
     if (S.id === 'before' && r.coffee) s -= 1; if ((S.id === 'during' && r.during) || (S.id === 'after' && r.after)) s -= 1.5; for (const k of ['local', 'hangout'] as const) if (r[k]) s -= 0.6; for (const k of ['singletrack', 'patio', 'rack'] as const) if (r[k]) s -= 0.3;
     // before and during a ride people are in bike clothes; afterwards there may be time to change
     if (r.dress) s += { bike: -0.6, clean: S.id === 'after' ? 0.5 : 2, dressy: S.id === 'after' ? 1.5 : 4 }[r.dress] ?? 0;
     if (r.ride && !drive) s -= 1.5;
     if (p.k === 'Fast food' && !known) s += 1.5;
-    if (ask.length) { const has = tastesOf(p); if (ask.some((t) => has.includes(t.id))) s -= 3; }
-    out.push({ i, d: dist[i], path, via, open, s });
+    // a wish counts for more than any rating: who asks for pizza gets pizza where there is some
+    if (ask.length) { const has = tastesOf(p); if (ask.some((t) => has.includes(t.id))) s -= 6; }
+    out.push({ i, brand: `${p.layer} ${p.n.toLowerCase().replace(/^the /, '').split(/\s/)[0]}`, d: dist[i], path, via, open, s });
   });
   return out.sort((a, b) => a.s - b.s);
 }
-/** One place for each stop, no place twice. `pick` chooses among a stop's best few (0 is the best), none of them much worse than the best; null where nothing suits. */
+/** One place for each stop, no place twice, nor two branches of one. `pick` chooses among a stop's best few (0 is the best), none of them much worse than the best; null where nothing suits. */
 export function deal(all: Choice[][], pick: (n: number, stop: number) => number): (number | null)[] {
-  const used = new Set<number>(); return all.map((l, k) => { const left = l.filter((c) => !used.has(c.i)), free = left.filter((c) => c.s <= left[0].s + 1.5).slice(0, 8); if (!free.length) return null; const c = free[Math.min(free.length - 1, pick(free.length, k))]; used.add(c.i); return c.i; });
+  const used = new Set<number>(), brands = new Set<string | undefined>(); return all.map((l, k) => { const left = l.filter((c) => !used.has(c.i) && !(c.brand && brands.has(c.brand))), free = left.filter((c) => c.s <= left[0].s + 1.5).slice(0, 8); if (!free.length) return null; const c = free[Math.min(free.length - 1, pick(free.length, k))]; used.add(c.i); brands.add(c.brand); return c.i; });
 }
 
 /** The day on the map: dashed arcs from stop to stop, drawn over the finished picture. */

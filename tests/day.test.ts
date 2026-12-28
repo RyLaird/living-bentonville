@@ -35,5 +35,10 @@ describe('a dealt day', () => {
     expect(tastesOf(p('Any', 'drinks', 0, { rate: { serves: ['cocktails'] } }))).toEqual(['cocktails']); expect(tastesOf(p('Smoke', 'food', 0, { text: 'Barbecue' }))).toEqual(['barbecue']);
   });
   it('never reshuffles into something much worse', () => { const c = (i: number, s: number) => ({ i, d: 0, s, path: false, open: { state: 'open' as const } }); expect(deal([[c(1, 0), c(2, 1), c(3, 4)]], (n) => n - 1)).toEqual([2]); });
+  it('eats partway, asks for pizza and gets it, and does not send anyone to one coffee shop twice', () => {
+    const fav = { pick: 'favorite' as const, coffee: true, local: true, hangout: true, during: true, after: true }, ps = [p('Bean North', 'coffee', 10, { rate: fav }), p('Bean South', 'coffee', 20, { rate: fav }), p('Lunch', 'food', 500, { rate: { pick: 'favorite', local: true, during: true } }), p('Pizza Place', 'food', 900), p('Bar', 'drinks', 10), p('Bike Bar', 'drinks', 10, { rate: fav })];
+    expect(want(ps, 1, {})[0]).toBe('Lunch'); expect(want(ps, 1, { tastes: ['pizza'] })[0]).toBe('Pizza Place'); expect(want(ps, 1, {})).not.toContain('Bar'); expect(want(ps, 1, {})).toContain('Bike Bar');
+    const some = ps.slice(0, 2), dist = fromTrails(some, trail), all = [0, 1].map((k) => choices(some, dist, k, 0, 480)); expect(deal(all, () => 0)).toEqual([0, null]);
+  });
   it('never deals one place twice, and leaves a gap rather than force one', () => { const c = (i: number) => ({ i, d: 0, s: i, path: false, open: { state: 'unknown' as const } }); expect(deal([[c(1)], [c(1), c(2)], [c(1), c(2)]], () => 0)).toEqual([1, 2, null]); });
 });
