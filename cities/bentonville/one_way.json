@@ -1,0 +1,5 @@
+{
+  "_about": "Our own one-way list, on top of OpenStreetMap's oneway tags (trail_layers.py reads both). The map draws arrows on trails ridden one way downhill. down: trails we know are downhill only but OpenStreetMap does not say so; each line is pointed at its lower end. not: trails OpenStreetMap marks one-way that are not (or no longer) one-way; they get no arrows. An entry is a trail name as the map shows it, or {\"name\": ..., \"system\": ...} when two trails share a name. Our own knowledge or OpenStreetMap only: never copy OZ Trails data here.",
+  "down": [],
+  "not": []
+}

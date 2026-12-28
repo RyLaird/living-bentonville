@@ -53,7 +53,8 @@ TRAIL = {'path', 'cycleway', 'footway', 'track', 'bridleway'}
 UNPAVED = {'dirt', 'ground', 'earth', 'mud', 'rock', 'rocks', 'gravel', 'fine_gravel', 'compacted', 'unpaved', 'grass',
            'woodchips', 'pebblestone', 'sand', 'clay'}
 KEEP = ('highway', 'name', 'surface', 'mtb:scale', 'mtb:scale:imba', 'mtb:scale:uphill', 'mtb', 'bicycle', 'foot',
-        'oneway:bicycle', 'oneway', 'width', 'smoothness', 'trail_visibility', 'access', 'bridge', 'informal')
+        'oneway:bicycle', 'oneway', 'width', 'smoothness', 'trail_visibility', 'access', 'bridge', 'informal',
+        'description', 'note', 'mtb:description', 'mtb:type')
 
 
 def inside(lat, lon):

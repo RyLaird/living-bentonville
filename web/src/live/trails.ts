@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LAYERS } from './layers.ts';
 import { Raised, type Lift } from './raised.ts';
+import { Arrows, downhill } from './arrows.ts';
 import { METRIC } from '../../../shared/units.ts';
 
 /**
@@ -9,7 +10,7 @@ import { METRIC } from '../../../shared/units.ts';
  * A trail is picked by the ground point under the pointer, from a grid of its segments; only trails whose overlay layer is
  * on can be picked. The trail pointed at or selected is lifted off the ground in its own colour (raised.ts) while the rest fade. Quiet in a city without trails.
  */
-export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][]; /** climb and descent in metres measured at bake (from LiDAR), when the city has them */ up?: number; down?: number }
+export interface Trail { n: string; sys?: string; kind: string; km: number; imba?: string; surf?: string; oneway?: string; osm?: number; layer?: string; lines: number[][]; /** climb and descent in metres measured at bake (from LiDAR), when the city has them */ up?: number; down?: number; /** the lines ridden one way, in that direction */ way?: number[][]; /** the city knows it is ridden downhill only, but not which way its lines run */ downhill?: boolean }
 export interface TrailStats { climb: number; descent: number }
 
 const CELL = 100;
@@ -26,7 +27,13 @@ export function brief(t: Trail): string {
 
 export class Trails {
   list: Trail[] = []; private grid = new Map<number, number[]>(); private hl = new Map<number, Raised>(); private hv: Raised | null = null; private hvId: number | null = null; private stat = new Map<number, TrailStats>();
-  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private lift: Lift = 'wall') {}
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private lift: Lift = 'wall') { this.arrows = new Arrows(scene, height); }
+  private arrows: Arrows; private dh = new Set<number>(); private painted = '';
+  /** What the card says of a one-way trail: the whole of it or only a part, and whether that runs downhill (and so carries arrows). None when it goes both ways. */
+  oneWay(i: number): string | null {
+    const t = this.list[i]; if (!t?.oneway) return null; let m = 0; for (const l of t.way ?? []) for (let k = 0; k + 3 < l.length; k += 2) m += Math.hypot(l[k + 2] - l[k], l[k + 3] - l[k + 1]);
+    const part = m > 0 && m < t.km * 850, down = this.dh.has(i); return part ? (down ? 'Part of it, downhill' : 'Part of it') : down ? 'Yes, downhill only' : 'Yes, ride it one way';
+  }
 
   async load(): Promise<boolean> {
     try {
@@ -36,6 +43,7 @@ export class Trails {
         const x0 = Math.floor(Math.min(s[k], s[k + 2]) / CELL), x1 = Math.floor(Math.max(s[k], s[k + 2]) / CELL), n0 = Math.floor(Math.min(s[k + 1], s[k + 3]) / CELL), n1 = Math.floor(Math.max(s[k + 1], s[k + 3]) / CELL);
         for (let x = x0; x <= x1; x++) for (let n = n0; n <= n1; n++) { const key = x * 65536 + n, c = this.grid.get(key); if (!c) this.grid.set(key, [i]); else if (c[c.length - 1] !== i) c.push(i); }
       } });
+      this.arrows.set(this.list.flatMap((t, id) => { const ls = t.way?.length ? downhill(t.way, this.height, t.downhill) : []; if (ls.length) this.dh.add(id); return ls.map((line) => ({ id, line })); })); this.painted = '';
       return this.list.length > 0;
     } catch { return false; }
   }
@@ -109,11 +117,11 @@ export class Trails {
 
   /** A set of trails picked out together (a trail system, or the Find a trail matches), or none: lifted like a hovered trail, each in its own colour, while the rest fade. Trails of one colour are drawn as one, so a large set stays cheap. */
   light(ids: number[] | null) {
-    const key = ids?.length ? ids.join(',') : ''; if (key === this.setKey) return; this.setKey = key; for (const r of this.set) this.drop(r); this.set = [];
+    const key = ids?.length ? ids.join(',') : ''; if (key === this.setKey) return; this.setKey = key; for (const r of this.set) this.drop(r); this.set = []; this.lit.clear();
     const by = new Map<string, number[]>(); for (const i of ids ?? []) { const c = this.color(i); by.set(c, [...(by.get(c) ?? []), i]); }
-    for (const l of by.values()) { const r = this.raise(l, 5, 6, 0, 45); if (r) this.set.push(r); }
+    for (const l of by.values()) { const r = this.raise(l, 5, 6, 0, 45); if (r) { this.set.push(r); for (const i of l) this.lit.set(i, r); } }
   }
-  private set: Raised[] = []; private setKey = '';
+  private set: Raised[] = []; private lit = new Map<number, Raised>(); private setKey = '';
 
   /** The trail's colour exactly as its layer draws it now, day or night, for the line and for lists. */
   color(i: number): string { const l = this.list[i]?.layer ? LAYERS.find((x) => x.overlay === this.list[i].layer) : null, c = new THREE.Color(l?.color ?? '#e9b84c'); if (l?.night) c.lerp(new THREE.Color(l.night), this.night); return '#' + c.getHexString(); }
@@ -140,7 +148,15 @@ export class Trails {
   frame(dt: number, mpp: number, riding: boolean, night = 0) { this.night = night;
     this.hv?.frame(dt, mpp, riding); for (const r of [...this.hl.values(), ...this.set]) r.frame(dt, mpp, riding);
     const to = this.hl.size || this.set.length ? 0.65 : this.hv ? 0.5 : 0; this.fade += (to - this.fade) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(to - this.fade) < 0.004) this.fade = to;
+    this.paintArrows();
     if (this.dot?.visible) { const y = this.height(this.dot.position.x, this.dot.position.z) + 3; this.dot.position.y = y + (this.hl.values().next().value?.up(y) ?? 0); this.dot.updateMatrixWorld(true); }
+  }
+
+  /** The arrows take their trail's colour, step back with the trails that fade, and rise with those lifted. */
+  private paintArrows() {
+    if (!this.dh.size) return; const up = (i: number) => this.hl.get(i) ?? (i === this.hvId ? this.hv : null) ?? this.lit.get(i) ?? null, seen = new Set([this.hv, ...this.hl.values(), ...this.set]);
+    const key = [this.fade.toFixed(2), this.night.toFixed(2), this.hvId, [...this.hl.keys()], this.setKey, [...seen].map((r) => r?.up(0).toFixed(1)), LAYERS.map((l) => (l.overlay ? l.color + +l.on : ''))].join('|'); if (key === this.painted) return; this.painted = key;
+    this.arrows.paint((i) => { const t = this.list[i], r = up(i), c = this.tint(i); return { color: new THREE.Color(c.core), edge: new THREE.Color(c.edge), alpha: !this.shown(t) && !r ? 0 : r ? 1 : 1 - this.fade, up: r ? (y) => r.up(y) : undefined }; });
   }
 
   private drop(r: Raised | null) { if (!r) return; const g = r.group; this.scene.remove(g); g.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
