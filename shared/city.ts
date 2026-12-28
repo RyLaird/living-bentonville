@@ -11,7 +11,7 @@ export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat
  */
 export type Area = { x: number; z: number; r: number; names?: string[] } | { trails: string };
 
-export interface RideLink { n: string; trail?: string; line?: [number, number][]; near?: number; serves?: string[]; end?: [number, number] }
+export interface RideLink { n: string; trail?: string; line?: [number, number][]; near?: number; /** the names its streets and paths have on OpenStreetMap, which a ride between stops then prefers */ ways?: string[]; serves?: string[]; end?: [number, number] }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
