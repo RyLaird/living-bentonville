@@ -28,6 +28,7 @@ describe('rating cards: saving', () => {
   it('takes only the fields it knows', () => {
     expect(clean({ pick: 'yes', coffee: true, local: false, road: false, singletrack: 'x', lat: 1, note: '  a \n b ' })).toEqual({ pick: 'yes', coffee: true, road: false, note: 'a b' });
     expect(clean({ pick: 'yes', dress: 'bike' })).toEqual({ pick: 'yes', dress: 'bike' }); expect(clean({ dress: 'tux' })).toEqual({});
+    expect(clean({ serves: ['wine', 'milk', 'beer'], ride: true })).toEqual({ serves: ['beer', 'wine'], ride: true }); expect(clean({ serves: [] })).toEqual({});
     expect(clean({ pick: 'maybe' })).toBeNull(); expect(clean('x')).toBeNull();
     expect(ratingOf({ match: 'a', what: 'Bar', road: false })).toEqual({ road: false });
   });

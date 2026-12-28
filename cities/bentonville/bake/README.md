@@ -52,7 +52,8 @@ npm run rate -- --check    # what is saved so far
 
 Shows coffee, drinks and food places as cards to swipe, on this computer or a phone on the same Wi-Fi. Answers go straight into
 `places_local.json`; run `trail_layers.py` afterwards to put them on the map. The one choice
-`dress` says what a rider can show up in: `bike` (sweaty is fine), `clean` (change first) or `dressy`. Whether singletrack is close and whether a busy road
+`dress` says what a rider can show up in: `bike` (sweaty is fine), `clean` (change first) or `dressy`; `serves` lists beer, wine and cocktails; `ride` means easy to
+ride to. Whether singletrack is close and whether a busy road
 is in the way are guessed as the crow flies (`streets.py`, `../rate/ratings.ts`) and can be corrected on the card. The ratings
 are public like the rest of this repository, including the places ruled out.
 
