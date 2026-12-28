@@ -33,8 +33,8 @@ export function askOf(d: DayAsk): { ask: PlanAsk; parts: Part[]; at: number[]; l
     return { ask: { start: d.head, steps, back: true, prefs }, parts, at, longer };
   }
   if (!have.length) return null; const start = d.stops[have[0]]!;
-  if (have.length === 1) { part(have[0], have[0]); first(d.m); return { ask: { start, steps, back: true, prefs }, parts, at, longer }; }
   const off = d.head ? Math.hypot(d.head.x - start.x, d.head.n - start.n) : 0, first = (m: number) => { if (off < OFF) return ride(m, d.sys); steps.push({ t: 'stop', options: [d.head!], pick: 0 }); at.push(parts.length - 1); const left = m - off * 2.5; if (left < LEAST) longer = true; ride(Math.max(LEAST, left), d.sys); };
+  if (have.length === 1) { part(have[0], have[0]); first(d.m); return { ask: { start, steps, back: true, prefs }, parts, at, longer }; }
   // the first ride is in the system chosen; the next is on whatever trail lies towards the last stop
   have.slice(1).forEach((k, i) => { part(have[i], k); const m = have.length === 2 ? d.m : d.m * (i ? 1 - FIRST : FIRST); if (i) ride(m); else first(m); stop(k); });
   return { ask: { start, steps, back: false, prefs }, parts, at, longer };
@@ -62,7 +62,7 @@ export function times(w: DayWay): (number | null)[] {
 export interface Way { n: string; k: number; imba: number; sys: string; m: number }
 /** The ways of a stretch as a rider would tell them: little unnamed bits left out, and a name picked up again just after is one way. */
 export function told(legs: Leg[]): Way[] {
-  const out: Way[] = []; for (const w of legs.flatMap((l) => l.ways)) { if (w.m < (w.n ? 40 : 200)) continue; const last = out[out.length - 1]; if (last && last.n === w.n && (w.n || (last.k >= 3) === (w.k >= 3))) last.m += w.m; else out.push({ ...w }); }
+  const out: Way[] = []; for (const w of legs.flatMap((l) => l.ways)) { if (w.m < (w.n ? 100 : 200)) continue; const last = out[out.length - 1]; if (last && last.n === w.n && (w.n || (last.k >= 3) === (w.k >= 3))) last.m += w.m; else out.push({ ...w }); }
   return out;
 }
 /** The few that say the most, in the order ridden. */

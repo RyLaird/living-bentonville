@@ -90,6 +90,9 @@ the map; OZ is for checking until its use is agreed.
         rather than a poor stop where little is good by bike (Bella Vista)
   - [x] Local riding knowledge steers it (Ryan, Dec 22): `city.json` → `rides`: the Greenway ties Bella Vista to town (finish there), downtown
         serves Coler and Slaughter Pen, 8th Street (Third Space, Gateway Park, on to Coler), 3rd Street into Coler, a note on Handcut Hollow
+  - [x] Deal me a day, round 3 (Dec 27, Ryan: show how the trails connect and how the navigation will go): the real way
+        between the stops on the ride planner's network, drawn with arrows, with distance, time, climb, trail names and a
+        step by step list; how far and how hard to choose. Needs `ride_graph.py` once; without it, straight lines as before
   - [ ] Deal me a day, next: other shapes of day (ride, eat, ride again; just a ride and a beer), more tags as ratings grow
   - [ ] Start your ride with coffee: coffee nearest each trailhead and trail system, open at ride time
   - [ ] Refuel midway: food and drink near the trails or on the way between systems (the Greenway links many)
