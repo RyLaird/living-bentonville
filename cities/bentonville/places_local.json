@@ -255,7 +255,7 @@
       "rack": true,
       "singletrack": true,
       "road": false,
-      "note": "Only accessible by bike/walk at Coler. Must see for vistiors"
+      "note": "Only accessible by bike/walk at Coler. Must see for visitors"
     },
     {
       "match": "node/1127395827",
@@ -666,6 +666,26 @@
       "during": true,
       "singletrack": true,
       "road": false
+    },
+    {
+      "match": "node/13154647702",
+      "_name": "The Bend",
+      "pick": "favorite",
+      "dress": "bike",
+      "serves": [
+        "beer",
+        "wine"
+      ],
+      "ride": true,
+      "local": true,
+      "hangout": true,
+      "during": true,
+      "after": true,
+      "patio": true,
+      "rack": true,
+      "singletrack": true,
+      "road": false,
+      "note": "Located on the Greenway with food trucks, great ride stop"
     }
   ]
 }
