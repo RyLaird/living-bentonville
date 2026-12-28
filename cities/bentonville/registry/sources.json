@@ -14,7 +14,7 @@
   "updateFrequency": "hourly",
   "observedLatency": null,
   "license": "CC BY 4.0, non-commercial free tier (a commercial site needs Open-Meteo's paid plan: check before going public with ads or sales)",
-  "class": "forecast",
+  "class": "scheduled",
   "status": "integrated",
   "tested": {
    "at": "",
