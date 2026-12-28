@@ -42,4 +42,5 @@ sh tools/bake/world.sh
 "$PY" $B/trails_merge.py > /dev/null
 [ "${WORLD:-}" = 1 ] || "$PY" $B/trail_climb.py
 "$PY" $B/trail_layers.py "$OUT"
+"$PY" $B/ride_graph.py "$OUT"
 echo "Bentonville baked into $OUT with $(cat "$R/ground.txt")"

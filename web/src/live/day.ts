@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { openAt, type Open } from './hours.ts';
 import type { RideLink } from '../../../shared/city.ts';
+import { Arrows } from './arrows.ts';
 import type { MapPlace } from './places.ts';
 import type { Trail } from './trails.ts';
 
@@ -13,7 +14,7 @@ export const STOPS = [
 ] as const;
 export interface Choice { /** the place's index */ i: number; /** its kind and the first word of its name: two branches of one coffee shop share it */ brand?: string; /** metres from the nearest trail of the system, in a straight line */ d: number; /** beside a paved bike path */ path: boolean; /** on a way local riders use */ via?: Via; open: Open; /** lower suits better */ s: number }
 /** What the rider would like. Everything may be left out: then it is a day spent on the bike, with no wishes. */
-export interface Wants { /** driving to the trail, so the stops before and after may be farther off */ drive?: boolean; tastes?: string[]; /** metres from each place to the nearest paved bike path */ path?: number[]; /** the ways local riders use, by place */ via?: (Via | null)[] }
+export interface Wants { /** driving to the trail, so the stops before and after may be farther off */ drive?: boolean; tastes?: string[]; /** metres from each place to the nearest paved bike path */ path?: number[]; /** the ways local riders use, by place */ via?: (Via | null)[]; /** minutes after setting out that each stop is reached, when better known than STOPS has it */ after?: number[] }
 
 /** Wishes that sway a day: what tells that a place has it (its kind, name, note or cuisine), and whether it is a drink or a meal. */
 export const TASTES: { id: string; name: string; for: 'drink' | 'meal'; is: RegExp }[] = [
@@ -61,7 +62,7 @@ export function choices(places: MapPlace[], dist: number[], stop: number, day: n
     const r = p.rate ?? {}, kind = (S.layers as readonly string[]).indexOf(p.layer ?? ''); if (!p.named || kind < 0 || r.pick === 'no' || (dry && p.layer === 'drinks') || (S.id === 'during' && p.layer === 'drinks' && !r.during)) return;
     const path = (want.path?.[i] ?? Infinity) < BESIDE, via = (dist[i] <= (S.id === 'during' ? RIDE : DRIVE) && want.via?.[i]) || undefined, known = r.pick === 'favorite' || r.pick === 'yes' || !!r.ride || (r.bike ?? 0) >= 4 || (S.id === 'during' && !!r.during) || (S.id === 'after' && !!r.after);
     if (dist[i] > (drive || via ? DRIVE : known || path ? RIDE : NEAR) || (!drive && ((r.road && !known) || r.dress === 'dressy'))) return;
-    const open = openAt(hoursOf(p), day, minute + S.after); if (open.state === 'closed') return;
+    const open = openAt(hoursOf(p), day, minute + (want.after?.[stop] ?? S.after)); if (open.state === 'closed') return;
     // partway is for eating, so coffee, or a bar that someone local stops at mid-ride, comes after good food
     // lower is better: a kilometre from the trails weighs 1 on a bike, and what a local says about the place can outweigh a few
     const plain = (dist[i] / 1000) * (drive ? 0.2 : path ? 0.6 : 1), way = via && (S.id === 'during' ? (dist[i] / 1000) * 0.3 : via.cost);
@@ -82,21 +83,31 @@ export function deal(all: Choice[][], pick: (n: number, stop: number) => number)
   const used = new Set<number>(), brands = new Set<string | undefined>(); return all.map((l, k) => { const left = l.filter((c) => !used.has(c.i) && !(c.brand && brands.has(c.brand))), free = left.filter((c) => c.s <= left[0].s + 1.5).slice(0, 8); if (!free.length) return null; const c = free[Math.min(free.length - 1, pick(free.length, k))]; used.add(c.i); brands.add(c.brand); return c.i; });
 }
 
-/** The day on the map: dashed arcs from stop to stop, drawn over the finished picture. */
+const EDGE = '#1f1a14';
+/** A stretch of the day as it is drawn: the way ridden, or only its two ends, for a dashed arc. */
+export interface DayStretch { line: number[]; arc: boolean; color: string }
+
+/** The day on the map, drawn over the finished picture: the way ridden with arrowheads along it, and dashed arcs where there is none to show. */
 export class DayLine {
-  private group: THREE.Group | null = null;
-  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {}
-  show(ps: MapPlace[]) {
+  private group: THREE.Group | null = null; private arrows: Arrows;
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) { this.arrows = new Arrows(scene, height); }
+  show(parts: DayStretch[]) {
     if (this.group) { this.scene.remove(this.group); this.group.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.group = null; }
-    if (ps.length < 2) return; const g = (this.group = new THREE.Group()), P: number[] = [];
-    for (let k = 0; k + 1 < ps.length; k++) {
-      const a = ps[k], b = ps[k + 1], ya = this.height(a.x, -a.north), yb = this.height(b.x, -b.north), L = Math.hypot(b.x - a.x, b.north - a.north), up = Math.min(400, L * 0.22), n = 56;
-      const at = (f: number) => [a.x + (b.x - a.x) * f, ya + (yb - ya) * f + up * 4 * f * (1 - f) + 2, -(a.north + (b.north - a.north) * f)];
+    const rides = parts.filter((p) => !p.arc && p.line.length >= 4), arcs = parts.filter((p) => p.arc && p.line.length >= 4), g = (this.group = new THREE.Group());
+    // colours go straight to the display in this scene, so they are taken as they are
+    const flat = (c: string) => new THREE.Color().setStyle(c, THREE.NoColorSpace), draw = (P: number[], w: number, color: string, o: number, order: number) => { const m = new LineMaterial({ linewidth: w, transparent: true, depthTest: false, depthWrite: false }); m.color.copy(flat(color)); m.opacity = o; const l = new LineSegments2(new LineSegmentsGeometry().setPositions(P), m); l.renderOrder = order; l.frustumCulled = false; g.add(l); };
+    rides.forEach((p, i) => {
+      const P: number[] = [], s = p.line; for (let k = 0; k + 3 < s.length; k += 2) { const m = Math.max(1, Math.ceil(Math.hypot(s[k + 2] - s[k], s[k + 3] - s[k + 1]) / 20)); for (let j = 0; j < m; j++) for (const f of [j / m, (j + 1) / m]) { const x = s[k] + (s[k + 2] - s[k]) * f, n = s[k + 1] + (s[k + 3] - s[k + 1]) * f; P.push(x, this.height(x, -n) + 3, -n); } }
+      draw(P, 6.5, EDGE, 0.6, 44 + i * 0.1); draw(P, 3.5, p.color, 1, 44.05 + i * 0.1);
+    });
+    const P: number[] = [];
+    for (const { line: [ax, an, ...rest] } of arcs) {
+      const [bx, bn] = rest.slice(-2), ya = this.height(ax, -an), yb = this.height(bx, -bn), L = Math.hypot(bx - ax, bn - an), up = Math.min(400, L * 0.22), n = 56;
+      const at = (f: number) => [ax + (bx - ax) * f, ya + (yb - ya) * f + up * 4 * f * (1 - f) + 2, -(an + (bn - an) * f)];
       for (let j = 0; j < n; j += 2) P.push(...at(j / n), ...at((j + 1.1) / n)); // every other piece: dashes that keep their number at any zoom
     }
-    const geo = new LineSegmentsGeometry().setPositions(P);
-    // colours go straight to the display in this scene, so they are taken as they are
-    for (const [w, c, o] of [[6.5, '#1f1a14', 46], [3.5, '#f4efe1', 47]] as const) { const m = new LineMaterial({ linewidth: w, transparent: true, depthTest: false, depthWrite: false }); m.color.setStyle(c, THREE.NoColorSpace); m.opacity = o === 46 ? 0.55 : 1; const l = new LineSegments2(geo, m); l.renderOrder = o; l.frustumCulled = false; g.add(l); }
+    if (P.length) { draw(P, 6.5, EDGE, 0.55, 46); draw(P, 3.5, '#f4efe1', 1, 47); }
+    this.arrows.set(rides.map((p, id) => ({ id, line: p.line }))); this.arrows.paint((id) => ({ color: flat(rides[id].color), edge: flat(EDGE), alpha: 1 }));
     this.scene.add(g); g.updateMatrixWorld(true);
   }
 }

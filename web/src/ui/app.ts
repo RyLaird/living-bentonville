@@ -21,7 +21,8 @@ import type { Tours } from '../live/tours.ts';
 import { brief, DIFFICULTY, isDirt, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { Places } from '../live/places.ts';
-import { choices, deal, fromTrails, linked, STOPS, type Choice, TASTES, tastesOf } from '../live/day.ts';
+import { PACE, STAY, times, WayFinder, type DayWay } from '../live/dayway.ts'; import { legRow, RIDES } from './daylegs.ts';
+import { choices, deal, fromTrails, linked, STOPS, type Choice, type DayStretch, TASTES, tastesOf } from '../live/day.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
 const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY.home).hostname, 'localhost', '127.0.0.1'].includes(location.hostname); } catch { return false; } })();
@@ -37,9 +38,11 @@ const COMP = (d: number) => ['north', 'northeast', 'east', 'southeast', 'south',
 const TOUCH = matchMedia('(pointer: coarse)'), COMPACT = matchMedia('(max-width: 760px), (max-height: 500px)');
 const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: any) => { try { localStorage.setItem('lb.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
+const pairs = (l: number[]) => { const o: [number, number][] = []; for (let k = 0; k + 1 < l.length; k += 2) o.push([l[k], l[k + 1]]); return o; };
+
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); /** how many trails are selected, in the status line's place, so a selection is not forgotten while panning */ private picked = h('div', { class: 'picked', role: 'status', hidden: true }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void; day?: (ids: number[] | null) => void }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void; day?: (ids: number[] | null, way?: DayStretch[] | null) => void }) {
     this.opts = new DisplayOptions(en, this.panel); this.listLinks();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
@@ -291,13 +294,15 @@ export class App {
   private dayOf(start: number) { const now = Date.now(), t = hourIn(now) * 60 <= start ? now : now + 864e5, wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: CITY.tz }).format(t); return { wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(wd), said: `${t === now ? 'Today' : 'Tomorrow'}, ${new Date(t).toLocaleDateString(LOCALE, { timeZone: CITY.tz, weekday: 'long' })}` }; }
   private hhmm(m: number) { return new Date(Date.UTC(2026, 0, 1, 0, m % 1440)).toLocaleTimeString(LOCALE, { timeZone: 'UTC', ...HM }); }
   /** Deal the three stops: the best of each at first, then a shuffle of the better ones. `sys` picks the trail system (the one nearest the view when none is set). */
-  private wants: { drive: boolean; tastes: string[] } = { drive: false, tastes: [], ...get('day', {}) }; private pathBy: number[] | null = null; private viaBy: Record<string, ReturnType<typeof linked>> = {}; private tasting = false;
+  private wants: { drive: boolean; tastes: string[]; /** to ride in all, in the city's own unit, and the hardest trail */ far: number; max: number } = { drive: false, tastes: [], far: METRIC ? 30 : 18, max: 2, ...get('day', {}) }; private pathBy: number[] | null = null; private viaBy: Record<string, ReturnType<typeof linked>> = {}; private tasting = false;
   private want(w: Partial<App['wants']>) { this.wants = { ...this.wants, ...w }; put('day', this.wants); this.dealDay(true); this.refreshPanel(true); }
   /** How the rider gets about, and what they feel like: both sway what is dealt. */
   private wishes(): Node[] {
     const W = this.wants, P = this.hooks.places!.list, eat = P.filter((p) => p.named && App.FOCUS.eat.includes(p.layer ?? '')), has = new Set(eat.flatMap(tastesOf)), list = [...TASTES.filter((t) => has.has(t.id)), { id: 'dry', name: 'No alcohol' }], on = list.filter((t) => W.tastes.includes(t.id));
     const flip = (id: string) => { const was = W.tastes.includes(id), drink = (t: string) => TASTES.find((q) => q.id === t)?.for === 'drink'; this.want({ tastes: was ? W.tastes.filter((t) => t !== id) : [...W.tastes.filter((t) => (id === 'dry' ? !drink(t) : !(drink(id) && t === 'dry'))), id] }); };
-    return [h('div', { class: 'chips wish' }, ...([[false, 'On the bike all day'], [true, 'Driving to the trail']] as const).map(([v, n]) => h('button', { class: v === W.drive ? 'on' : '', 'aria-pressed': String(v === W.drive), onclick: () => this.want({ drive: v }) }, n))),
+    const pick = (label: string, now: number, all: [number, string][], set: (v: number) => void) => h('select', { 'aria-label': label, onchange: (e: Event) => set(+(e.target as HTMLSelectElement).value) }, ...all.map(([v, n]) => h('option', { value: String(v), selected: v === now }, n))), unit = METRIC ? 'km' : 'miles';
+    return [h('div', { class: 'dayset even' }, pick('How far to ride', W.far, (METRIC ? [8, 14, 20, 30, 40, 60] : [5, 8, 12, 18, 25, 35]).map((v) => [v, `About ${v} ${unit}`]), (far) => this.want({ far })), pick('Hardest trail', W.max, [[1, 'Easy trails'], [2, 'Up to intermediate'], [3, 'Up to difficult'], [4, 'Anything']], (max) => this.want({ max }))),
+      h('div', { class: 'chips wish' }, ...([[false, 'On the bike all day'], [true, 'Driving to the trail']] as const).map(([v, n]) => h('button', { class: v === W.drive ? 'on' : '', 'aria-pressed': String(v === W.drive), onclick: () => this.want({ drive: v }) }, n))),
       h('button', { class: 'mood', 'aria-expanded': String(this.tasting), onclick: () => { this.tasting = !this.tasting; this.refreshPanel(true); } }, `In the mood for: ${on.length ? on.map((t) => t.name.toLowerCase()).join(', ') : 'anything'}`, h('i', {}, this.tasting ? 'Done' : 'Change')),
       ...(this.tasting ? [h('div', { class: 'chips wish' }, ...list.map((t) => h('button', { class: W.tastes.includes(t.id) ? 'on' : '', 'aria-pressed': String(W.tastes.includes(t.id)), onclick: () => flip(t.id) }, t.name)))] : [])];
   }
@@ -311,19 +316,42 @@ export class App {
     if (sys) D.sys = sys; else if (!D.sys) { const c = this.en.rig.goal, at = [{ x: c.x, north: -c.z }] as any; D.sys = D.systems.reduce((b, s) => { const d = fromTrails(at, s.ids.map((i) => T.list[i]))[0]; return d < b.d ? { n: s.n, d } : b; }, { n: '', d: Infinity }).n; }
     const dist = fromTrails(P, D.systems.find((s) => s.n === D.sys)!.ids.map((i) => T.list[i])), wd = this.dayOf(D.start).wd;
     this.pathBy ??= fromTrails(P, T.list.filter((t) => t.kind === 'paved bike trail'));
-    D.all = STOPS.map((_, k) => choices(P, dist, k, wd, D.start, { ...this.wants, path: this.pathBy!, via: (this.viaBy[D.sys] ??= linked(P, CITY.rides?.links ?? [], T.list, D.sys, D.systems.find((s) => s.n === D.sys)!.ids.map((i) => T.list[i]), dist)) })); const was = D.ids.join();
+    D.all = STOPS.map((_, k) => choices(P, dist, k, wd, D.start, { ...this.wants, after: [0, STAY[0] + (this.metres() * 0.6) / PACE, STAY[0] + STAY[1] + this.metres() / PACE], path: this.pathBy!, via: (this.viaBy[D.sys] ??= linked(P, CITY.rides?.links ?? [], T.list, D.sys, D.systems.find((s) => s.n === D.sys)!.ids.map((i) => T.list[i]), dist)) })); const was = D.ids.join();
     for (let k = 0; k < 6; k++) { D.ids = deal(D.all, (n) => (best ? 0 : Math.floor(Math.random() * n))); if (best || D.ids.join() !== was) break; }
   }
   /** Swap one stop for the next that suits it. */
   private another(k: number) { const D = this.day!, l = D.all[k].filter((c) => c.i === D.ids[k] || !D.ids.includes(c.i)); if (l.length < 2) return; D.ids[k] = l[(l.findIndex((c) => c.i === D.ids[k]) + 1) % l.length].i; this.refreshPanel(true); }
-  private showDay(ids: number[] | null) { const key = ids?.join() ?? ''; if (key === this.dayKey) return; this.dayKey = key; this.hooks.day?.(ids); }
+  private showDay(ids: number[] | null, way: DayStretch[] | null = null) { const key = (ids?.join() ?? '') + (way ? '|' + this.wayKey : ''); if (key === this.dayKey) return; this.dayKey = key; this.hooks.day?.(ids, way); }
+  private metres() { return this.wants.far * (METRIC ? 1000 : 1609.344); }
+  private wayfinder = new WayFinder(); private ways = new Map<string, DayWay | null | 'busy'>(); private wayKey = ''; private legOpen = -1;
+  /** Where to leave the car: the trailhead nearest the system, or failing one the end of a trail of it nearest town. */
+  private head(sys: string, ids: number[]): { n: string; x: number; north: number } | null {
+    const T = this.hooks.trails!.list, own = ids.map((i) => T[i]), H = this.hooks.places!.list.filter((p) => p.layer === 'trailheads'), d = fromTrails(H, own), j = d.reduce((b, v, i) => (v < 400 && (b < 0 || v < d[b]) ? i : b), -1);
+    if (j >= 0) return { n: H[j].named ? H[j].n : `the ${sys} trailhead`, x: H[j].x, north: H[j].north }; let best: [number, number] | null = null; for (const t of own) for (const l of t.lines) if (!best || Math.hypot(l[0], l[1]) < Math.hypot(...best)) best = [l[0], l[1]]; return best && { n: sys, x: best[0], north: best[1] };
+  }
+  /** The way between the stops now dealt, asked for once; null while it is being worked out, or where the map has no ride network. */
+  private way(): DayWay | null {
+    const D = this.day!, W = this.wants, P = this.hooks.places!.list, key = (this.wayKey = [D.sys, W.drive, W.far, W.max, ...D.ids.map((i) => i ?? '-')].join('|')), had = this.ways.get(key); if (had !== undefined) return had === 'busy' ? null : had;
+    const at = (i: number | null) => (i == null ? null : { x: P[i].x, n: P[i].north }), hd = this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids), favor = (CITY.rides?.links ?? []).flatMap((l) => [...(l.ways ?? []), ...(l.trail ? [l.trail] : [])]);
+    if (this.ways.size > 40) this.ways.clear(); this.ways.set(key, 'busy'); this.legOpen = -1;
+    const done = (w: DayWay | null) => { this.ways.set(key, w); if (key === this.wayKey && this.sel?.t === 'intent' && this.sel.id === 'eat') this.refreshPanel(true); };
+    void this.wayfinder.find({ stops: D.ids.map(at), sys: D.sys, m: this.metres(), max: W.max, favor, drive: W.drive, head: hd ? { x: hd.x, n: hd.north } : undefined }).then(done, (e) => { console.warn(e); done(null); });
+    return null;
+  }
+  /** The day's stretches as the map draws them. */
+  private stretches(w: DayWay): DayStretch[] {
+    const D = this.day!, P = this.hooks.places!.list, hd = w.parts.some((p) => p.car) ? this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids) : null, at = (k: number) => { const p = k < 0 ? hd! : P[D.ids[k]!]; return [p.x, p.north]; }; let n = 0;
+    return w.parts.map((p) => (p.car ? { line: [...at(p.from), ...at(p.to)], arc: true, color: '' } : { line: p.legs.flatMap((l) => l.line), arc: false, color: RIDES[n++ % RIDES.length] }));
+  }
   private dayCard(): (Node | null)[] {
     const D = this.day!, T = this.hooks.trails!, P = this.hooks.places!.list, S = D.systems.find((s) => s.n === D.sys)!, got = D.ids.filter((i): i is number => i != null), again = () => { this.dealDay(false); this.refreshPanel(true); };
-    if (this.sel?.t === 'intent' && this.sel.id === 'eat') { if (this.hooks.places!.focused?.[0] !== 'day') this.hooks.focus?.(['day'], ['trailheads']); /* no kind is called this: the dealt places stand out on their own */ const ways = new Set(D.ids.map((i, k) => D.all[k].find((c) => c.i === i)?.via?.trail)); T.light([...S.ids, ...T.list.flatMap((t, i) => (ways.has(t.n) ? [i] : []))].filter((i) => T.visible(T.list[i]))); this.showDay(got); }
+    const w = this.way(), when = w ? times(w) : [null, null, null], busy = this.ways.get(this.wayKey) === 'busy';
+    if (this.sel?.t === 'intent' && this.sel.id === 'eat') { if (this.hooks.places!.focused?.[0] !== 'day') this.hooks.focus?.(['day'], ['trailheads']); /* no kind is called this: the dealt places stand out on their own */ const via = new Set(D.ids.map((i, k) => D.all[k].find((c) => c.i === i)?.via?.trail)), used = new Set((w?.parts ?? []).flatMap((p) => p.legs.flatMap((l) => l.trails.map((t) => `${t.n}|${t.sys}`)))), on = T.list.flatMap((t, i) => ((w ? used.has(`${t.n}|${t.sys ?? ''}`) : via.has(t.n) || t.sys === D.sys) ? [i] : []));
+      T.light(on.filter((i) => T.visible(T.list[i]))); this.showDay(got, w && this.stretches(w)); }
     const len = METRIC ? `${S.km.toFixed(0)} km` : `${(S.km * 0.621371).toFixed(0)} mi`, stop = (k: number) => {
-      const i = D.ids[k], c = D.all[k].find((q) => q.i === i), p = i == null ? null : P[i], when = this.hhmm(D.start + STOPS[k].after); if (!p || !c) return h('div', { class: 'stop' }, h('b', { class: 'none' }, '–'), h('div', {}, h('em', {}, `${STOPS[k].title} · about ${when}`), h('span', {}, this.wants.drive && k !== 1 ? 'Nothing good nearby' : 'Nothing good to ride to'), h('small', {}, this.wants.drive ? 'Bring something along: nothing we know of is close and open then.' : k === 1 ? 'Bring a snack for this one.' : 'Try "Driving to the trail" for places farther off.')));
+      const i = D.ids[k], c = D.all[k].find((q) => q.i === i), p = i == null ? null : P[i], min = D.start + (when[k] ?? STAY[0] * +(k > 0) + STAY[1] * +(k > 1) + (this.metres() * (k === 1 ? 0.6 : +(k > 1))) / PACE), at = this.hhmm(Math.round(min / 5) * 5), shuts = c?.open.state === 'open' && min % 1440 > c.open.to! && c.open.to! > c.open.from!; if (!p || !c) return h('div', { class: 'stop' }, h('b', { class: 'none' }, '–'), h('div', {}, h('em', {}, `${STOPS[k].title} · about ${at}`), h('span', {}, this.wants.drive && k !== 1 ? 'Nothing good nearby' : 'Nothing good to ride to'), h('small', {}, this.wants.drive ? 'Bring something along: nothing we know of is close and open then.' : k === 1 ? 'Bring a snack for this one.' : 'Try "Driving to the trail" for places farther off.')));
       const r = p.rate ?? {}, says = [r.pick === 'favorite' ? 'local favorite' : r.local ? 'local spot' : null, r.hangout ? 'riders hang out here' : null, r.ride ? 'easy to ride to' : null, r.patio ? 'patio' : null, r.rack ? 'bike rack' : null, ...TASTES.filter((t) => this.wants.tastes.includes(t.id) && tastesOf(p).includes(t.id)).map((t) => t.name.toLowerCase())].filter(Boolean).join(', ');
-      return h('div', { class: 'stop' }, h('b', {}, String(got.indexOf(i!) + 1)), h('button', { 'data-p': i, onclick: () => this.openPlace(i!) }, h('em', {}, `${STOPS[k].title} · about ${when}`), h('span', {}, p.n), h('small', {}, [p.k, c.d < 160 ? 'right by the trails' : `${this.far(c.d)} from the trails${c.via ? `, ${c.via.n}` : c.path ? ', by a paved path' : ''}`, c.open.state === 'open' ? (c.open.to! - c.open.from! >= 1440 ? 'open all day' : `open until ${this.hhmm(c.open.to!)}`) : 'hours not listed'].join(' · ')), says ? h('small', { class: 'says' }, says[0].toUpperCase() + says.slice(1)) : null),
+      return h('div', { class: 'stop' }, h('b', {}, String(got.indexOf(i!) + 1)), h('button', { 'data-p': i, onclick: () => this.openPlace(i!) }, h('em', {}, `${STOPS[k].title} · about ${at}`), h('span', {}, p.n), h('small', {}, [p.k, c.d < 160 ? 'right by the trails' : `${this.far(c.d)} from the trails${c.via ? `, ${c.via.n}` : c.path ? ', by a paved path' : ''}`, c.open.state === 'open' ? (c.open.to! - c.open.from! >= 1440 ? 'open all day' : `${shuts ? 'closes before you get there, at' : 'open until'} ${this.hhmm(c.open.to!)}`) : 'hours not listed'].join(' · ')), says ? h('small', { class: 'says' }, says[0].toUpperCase() + says.slice(1)) : null),
         D.all[k].length > 1 ? h('button', { class: 'swap', title: 'Another', 'aria-label': `Another place for: ${STOPS[k].title}`, onclick: () => this.another(k) }, svg('M4 9h13l-3.500-3.500M20 15H7l3.500 3.500', 17)) : null);
     };
     return [
@@ -331,16 +359,26 @@ export class App {
         h('select', { 'aria-label': 'Setting out at', onchange: (e: Event) => { this.dealDay(true, undefined, +(e.target as HTMLSelectElement).value); this.refreshPanel(true); } }, ...[360, 420, 480, 540, 600, 720, 840].map((m) => h('option', { value: String(m), selected: m === D.start }, this.hhmm(m))))),
       ...this.wishes(),
       h('p', { class: 'quiet' }, `${this.dayOf(D.start).said}. ${S.ids.length} trails, ${len}.`),
-      h('div', { class: 'day' }, ...STOPS.map((_, k) => stop(k))),
+      h('div', { class: 'day' }, ...this.dayRows(w, busy, stop)),
       h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: again }, 'Deal again'), h('button', { onclick: () => this.fitDay() }, 'Show it all')),
       CITY.rides?.notes?.[S.n] ? h('p', { class: 'says' }, CITY.rides.notes[S.n]) : null,
-      h('p', { class: 'quiet' }, 'Distances are in a straight line, not a route. Check hours before you go.')];
+      h('p', { class: 'quiet' }, w ? `${w.longer ? 'Longer than you asked: these trails are farther off. ' : ''}The way follows trails, paths and streets in OpenStreetMap. Check signs, closures and hours before you go.` : 'Distances are in a straight line, not a route. Check hours before you go.')];
+  }
+  /** The stops with the stretches ridden between them. */
+  private dayRows(w: DayWay | null, busy: boolean, stop: (k: number) => HTMLElement): HTMLElement[] {
+    if (!w) return [stop(0), ...(busy ? [h('p', { class: 'quiet finding' }, 'Finding the way between them…')] : []), stop(1), stop(2)];
+    const D = this.day!, hd = w.parts.some((p) => p.car) ? this.head(D.sys, D.systems.find((s) => s.n === D.sys)!.ids) : null, lines = this.stretches(w), out: HTMLElement[] = []; let next = 0;
+    const upto = (k: number) => { while (next <= k) out.push(stop(next++)); };
+    w.parts.forEach((p, i) => { if (p.from >= 0) upto(p.from); out.push(legRow(p, { color: lines[i].color, open: this.legOpen === i, toggle: () => { this.legOpen = this.legOpen === i ? -1 : i; this.refreshPanel(true); }, see: () => this.fitTo(pairs(lines[i].line)), car: p.to < 0 ? `Drive to ${hd!.n}` : 'Drive on from the trail' })); if (p.to >= 0) upto(p.to); }); upto(2); return out;
   }
   /** Bring the whole day into view, its trails and its stops, in the part of the map no panel covers. */
   private fitDay() {
     const D = this.day, P = this.hooks.places?.list ?? [], T = this.hooks.trails; if (!D || !T) return;
-    const ps: [number, number][] = D.ids.flatMap((i) => (i == null ? [] : [[P[i].x, P[i].north] as [number, number]]));
+    const ps: [number, number][] = D.ids.flatMap((i) => (i == null ? [] : [[P[i].x, P[i].north] as [number, number]])), w = this.way(); if (w) { this.fitTo([...ps, ...this.stretches(w).flatMap((s) => pairs(s.line))]); return; }
     for (const i of D.systems.find((s) => s.n === D.sys)?.ids ?? []) for (const l of T.list[i].lines) for (let k = 0; k + 1 < l.length; k += 8) ps.push([l[k], l[k + 1]]);
+    this.fitTo(ps);
+  }
+  private fitTo(ps: [number, number][]) {
     if (!ps.length) return;
     const el = this.en.r.domElement.getBoundingClientRect(), pan = this.panel.getBoundingClientRect(), menu = document.querySelector('.explore')?.getBoundingClientRect(), phone = COMPACT.matches;
     const L = phone || !menu ? 24 : menu.right + 30, R = phone ? el.width - 24 : pan.left - 30, U = phone ? 190 : 110, B = phone ? Math.max(U + 80, pan.top - 24) : el.height - 60;
