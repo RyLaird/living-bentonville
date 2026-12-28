@@ -21,8 +21,8 @@ import type { Tours } from '../live/tours.ts';
 import { brief, DIFFICULTY, isDirt, type Trails } from '../live/trails.ts';
 import type { TrailRide } from '../live/ride.ts';
 import type { MapPlace, Places } from '../live/places.ts';
-import { openAt } from '../live/hours.ts';
-import { tagRow, tags, verdict } from './tags.ts';
+import { SIFTS, sifted, openFor, type Sift } from '../live/sift.ts';
+import { tagIcon, tagRow, tags, verdict } from './tags.ts';
 import { choices, deal, fromTrails, linked, STOPS, type Choice, TASTES, tastesOf } from '../live/day.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
@@ -41,7 +41,7 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); /** how many trails are selected, in the status line's place, so a selection is not forgotten while panning */ private picked = h('div', { class: 'picked', role: 'status', hidden: true }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void; day?: (ids: number[] | null) => void }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; trails?: Trails; ride?: TrailRide; places?: Places; focus?: (layers: string[] | null, context?: string[]) => void; /** take these places off the map, by index */ veil?: (ids: ReadonlySet<number>) => void; day?: (ids: number[] | null) => void }) {
     this.opts = new DisplayOptions(en, this.panel); this.listLinks();
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
@@ -159,7 +159,7 @@ export class App {
   private static FOCUS: Record<string, string[]> = { rent: ['bike-shops'], eat: ['coffee', 'drinks', 'food'] };
   /** kinds of place kept as they are (not faded) while an intent has the focus: what its card refers to */
   private static CONTEXT: Record<string, string[]> = { rent: ['trailheads'] };
-  private setFocus(id: string | null) { this.focusOf = id; this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
+  private setFocus(id: string | null) { this.focusOf = id; this.sieve(new Set()); this.hooks.focus?.(id ? App.FOCUS[id] ?? null : null, id ? App.CONTEXT[id] ?? [] : []); }
   /** A test for "on screen now" (in front of the camera, inside the frame, not past the horizon) and the view's middle. */
   private view() {
     const cam = this.en.rig.cam, P = this.en.rig.pose, v = new THREE.Vector3(), far = P.dist * 2.1; cam.updateMatrixWorld();
@@ -271,13 +271,28 @@ export class App {
   /** Coffee, breweries and food around the middle of the view, wherever that is; when the view holds none, the closest beyond it. */
   private eatCard(): (Node | null)[] {
     const P = this.hooks.places?.list ?? [], V = this.view(), KINDS: [string, string][] = [['any', 'All'], ['coffee', 'Coffee'], ['drinks', 'Drinks'], ['food', 'Food']];
-    const all = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
+    const kind = P.map((p, i) => ({ p, i, d: Math.hypot(p.x - V.cx, -p.north - V.cz) })).filter(({ p }) => p.named && (this.eatKind === 'any' ? App.FOCUS.eat.includes(p.layer ?? '') : p.layer === this.eatKind)).sort((a, b) => a.d - b.d);
+    const [wd, min] = this.nowIn(), all = kind.filter(({ p }) => sifted(p, this.sift, wd, min)), eat = P.filter((p) => p.named && App.FOCUS.eat.includes(p.layer ?? ''));
     const chips = h('div', { class: 'chips' }, ...KINDS.map(([v, n]) => h('button', { class: v === this.eatKind ? 'on' : '', onclick: () => { this.eatKind = v; this.hooks.focus?.(v === 'any' ? App.FOCUS.eat : [v]); this.refreshPanel(true); } }, n)));
-    if (!all.length) return [chips, h('p', { class: 'quiet' }, 'None on this map yet.')];
+    const flip = (id: Sift) => { const on = new Set(this.sift); if (!on.delete(id)) on.add(id); this.sieve(on); this.refreshPanel(true); };
+    // a filter no place could ever answer to is not offered; "Open now" only needs hours to be listed somewhere
+    const sifts = h('div', { class: 'chips sift' }, ...SIFTS.filter((f) => this.sift.has(f.id) || eat.some((p) => (f.id === 'open' ? openFor(p, wd, min).state !== 'unknown' : sifted(p, new Set([f.id]), wd, min)))).map((f) => h('button', { class: this.sift.has(f.id) ? 'on' : '', 'aria-pressed': String(this.sift.has(f.id)), onclick: () => flip(f.id) }, tagIcon(f.icon, 15), f.name)));
+    const others = new Set([...this.sift].filter((id) => id !== 'open')), unsaid = this.sift.has('open') ? kind.filter(({ p }) => sifted(p, others, wd, min) && openFor(p, wd, min).state === 'unknown').length : 0;
+    const note = unsaid ? h('p', { class: 'quiet' }, `${unsaid} more ${unsaid === 1 ? 'has' : 'have'} no hours listed, so we can't say if ${unsaid === 1 ? "it's" : "they're"} open.`) : null;
+    if (!all.length) return [chips, sifts, h('p', { class: 'quiet' }, kind.length ? 'Nothing fits all of these. Turn a filter off to see more.' : 'None on this map yet.'), note];
     const seen = all.filter(({ p }) => V.sees(p.x, -p.north)), near = seen.length ? seen.slice(0, 30) : all.slice(0, 6);
-    return [chips, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'),
-      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, this.byTrail(i)].filter(Boolean).join(' · ')), tagRow(p)), h('em', {}, this.far(d)))))];
+    const when = (p: MapPlace) => { const o = openFor(p, wd, min); return o.state === 'open' ? (o.to! - o.from! >= 1440 ? 'open all day' : `open until ${this.hhmm(o.to!)}`) : o.state === 'closed' ? 'closed now' : null; };
+    return [chips, sifts, h('p', { class: 'quiet' }, seen.length ? `${seen.length} in view${seen.length > near.length ? `, the ${near.length} closest to the middle of the map shown` : ', closest to the middle of the map first'}.` : 'None in view. The closest from here:'), note,
+      h('div', { class: 'xlist two' }, ...near.map(({ p, i, d }) => h('button', { 'data-p': i, class: i === this.hooks.places?.lit ? 'lit' : '', onclick: () => this.openPlace(i) }, h('span', {}, p.n, h('small', {}, [p.k, when(p), this.byTrail(i)].filter(Boolean).join(' · ')), tagRow(p)), h('em', {}, this.far(d)))))];
   }
+  private sift: ReadonlySet<Sift> = new Set();
+  /** Narrow Everything nearby, and take the pins that don't fit off the map with it. */
+  private sieve(on: ReadonlySet<Sift>) {
+    if (!on.size && !this.sift.size) return; this.sift = on; const [wd, min] = this.nowIn();
+    this.hooks.veil?.(new Set(on.size ? (this.hooks.places?.list ?? []).flatMap((p, i) => (App.FOCUS.eat.includes(p.layer ?? '') && !sifted(p, on, wd, min) ? [i] : [])) : []));
+  }
+  /** The weekday (0 Monday) and the minute of the day it is now in the city. */
+  private nowIn(): [number, number] { const now = Date.now(); return [['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: CITY.tz }).format(now)), Math.floor(hourIn(now) * 60)]; }
   /** On a place opened while a list such as Eat and drink has the map's focus: the way back to that list. */
   private backTo(): Node | null { const id = this.focusOf, x = id ? (CITY.explore ?? []).find((e) => e.id === id) : null; return x ? h('button', { class: 'back', onclick: () => this.select({ t: 'intent', id: x.id }) }, `‹ ${x.label}`) : null; }
   private eatKind = 'any';
@@ -286,7 +301,7 @@ export class App {
   private day: { sys: string; systems: { n: string; km: number; ids: number[] }[]; start: number; all: Choice[][]; ids: (number | null)[] } | null = null;
   private eatTabs() {
     return h('div', { class: 'chips' }, ...([['day', 'Deal me a day'], ['near', 'Everything nearby']] as const).map(([v, n]) => h('button', { class: v === this.eatMode ? 'on' : '', 'aria-pressed': String(v === this.eatMode), onclick: () => {
-      if (v === this.eatMode) return; this.eatMode = v; if (v === 'near') { this.hooks.trails?.light(null); this.showDay(null); this.eatKind = 'any'; this.setFocus('eat'); } this.refreshPanel(true);
+      if (v === this.eatMode) return; this.eatMode = v; if (v === 'near') { this.hooks.trails?.light(null); this.showDay(null); this.eatKind = 'any'; this.setFocus('eat'); } else this.sieve(new Set()); this.refreshPanel(true);
     } }, n)));
   }
   /** The day a start time falls on: today while that hour is still ahead, else tomorrow. */
@@ -421,7 +436,7 @@ export class App {
   private hoursSaid(t: string) { return t.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su)\b/g, (d) => ({ Mo: 'Mon', Tu: 'Tue', We: 'Wed', Th: 'Thu', Fr: 'Fri', Sa: 'Sat', Su: 'Sun' })[d]!).replace(/\b(\d{1,2}):(\d{2})\b/g, (_, a, b) => this.hhmm(+a * 60 + +b)).replace(/\boff\b/g, 'closed').replace(/\s*-\s*/g, '\u2013').replace(/,(?=\S)/g, ', '); }
   /** One of the map's own places: its name and the verdict, what a local says, how it fits a ride, then the plain facts. */
   private placeCard(p: MapPlace): (Node | null)[] {
-    const a = p.about!, now = Date.now(), wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: CITY.tz }).format(now)), o = openAt(a.hours, wd, Math.floor(hourIn(now) * 60));
+    const a = p.about!, o = openFor(p, ...this.nowIn());
     const open = o.state === 'open' ? h('span', { class: 'open' }, o.to! - o.from! >= 1440 ? 'Open all day' : `Open until ${this.hhmm(o.to!)}`) : o.state === 'closed' ? h('span', { class: 'shut' }, 'Closed now') : null, i = this.hooks.places!.list.indexOf(p), by = this.byTrail(i);
     return [this.backTo(), h('div', { class: 'pc' }, h('p', { class: 'kick' }, [p.k, a.food && a.food !== p.k ? a.food : null].filter(Boolean).join(', ')), h('h2', {}, p.n),
       h('div', { class: 'pcline' }, verdict(p), open), a.note ? h('p', { class: 'said' }, a.note) : null, ...tags(p),

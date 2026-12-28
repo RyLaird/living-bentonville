@@ -25,9 +25,11 @@ const PATH = {
   beer: 'M6 4h12l-1.600 16H7.600zM6.600 9.500h10.800',
   wine: 'M8 3.500h8l.5 5a4.500 4.500 0 0 1-9 0zM12 13v7.500M8.500 20.500h7',
   cocktail: 'M4 4.500h16L12 13zM12 13v7.500M8.500 20.500h7',
+  clock: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17M12 7.500V12l3 2',
   road: 'M12 4l9 15.500H3zM12 10v4.500M12 17v.200',
 };
-type Icon = keyof typeof PATH;
+export type Icon = keyof typeof PATH;
+export const tagIcon = (icon: Icon, size: number) => svg(PATH[icon], size);
 interface Tag { icon: Icon; text: string; /** said shorter, in a row */ short?: string; /** its colour, by what it means */ tone?: 'go' | 'mind' | 'dress' }
 
 const DRESS: Record<string, Tag> = {

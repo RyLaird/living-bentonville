@@ -294,6 +294,10 @@ def card_text(e):
     if r.get('road'): lines.append('By bike: a busy road to cross')
     lines.append(SOURCE[e['_src']])
     return '\n\n'.join(lines)
+# riders' picks nobody has listed hours for: add "hours" to them in places_local.json, written as OpenStreetMap does ("Mo-Fr 07:00-17:00; Sa 08:00-15:00")
+picks = [e for e in places if e.get('rate', {}).get('pick') in ('favorite', 'yes')]
+unlisted = sorted(e['n'] for e in picks if not e['_hours'])
+print(f'  hours are listed for {len(picks) - len(unlisted)} of {len(picks)} rated picks' + (': missing ' + ', '.join(unlisted) if unlisted else ''))
 for e in places:
     e['text'] = card_text(e)
     # the same facts apart, for the card that sets them out by weight (web/src/ui/app.ts place())

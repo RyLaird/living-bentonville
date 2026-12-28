@@ -59,7 +59,7 @@ export class Places {
   pick(x: number, z: number, tol: number): number | null {
     const n = -z; let best: number | null = null, bd = tol;
     for (let cx = Math.floor((x - tol) / CELL); cx <= Math.floor((x + tol) / CELL); cx++) for (let cn = Math.floor((n - tol) / CELL); cn <= Math.floor((n + tol) / CELL); cn++) for (const i of this.grid.get(cx * 65536 + cn) ?? []) {
-      const p = this.list[i], l = p.layer ? LAYERS.find((q) => q.overlay === p.layer) : null; if (l && !l.on) continue;
+      if (this.veiled.has(i)) continue; const p = this.list[i], l = p.layer ? LAYERS.find((q) => q.overlay === p.layer) : null; if (l && !l.on) continue;
       const d = Math.hypot(p.x - x, p.north - n); if (d < bd) { bd = d; best = i; }
     }
     return best;
@@ -71,7 +71,7 @@ export class Places {
     if (!this.sets.length || !this.height) return null; const v = new THREE.Vector3(); let best: number | null = null, bd = Infinity;
     const on = new Map(this.sets.map((s) => [s.layer, s.obj.visible]));
     this.list.forEach((p, i) => {
-      if (on.get(p.layer ?? '') === false) return; const sign = this.shape(p.layer) === 'sign', h = (sign ? SIGN_PX : PIN_PX) * this.size(p.layer) * this.grow(p.layer), w = h * (sign ? 0.8 : 0.75);
+      if (on.get(p.layer ?? '') === false || this.veiled.has(i)) return; const sign = this.shape(p.layer) === 'sign', h = (sign ? SIGN_PX : PIN_PX) * this.size(p.layer) * this.grow(p.layer), w = h * (sign ? 0.8 : 0.75);
       v.set(p.x, this.height!(p.x, -p.north) + 1, -p.north).project(cam); if (v.z > 1) return; const px = ((v.x + 1) / 2) * W, py = ((1 - v.y) / 2) * H;
       if (sx < px - w / 2 - pad || sx > px + w / 2 + pad || sy < py - h - pad || sy > py + 2 + pad) return; const d = Math.hypot(sx - px, sy - (py - h * 0.62)) * (this.focused && !this.focused.includes(p.layer ?? '') ? 3 : 1); if (d < bd) { bd = d; best = i; }
     });
@@ -104,8 +104,11 @@ export class Places {
   /** The marker itself steps aside while its larger copy stands in for it. */
   private hide(i: number, on: boolean) {
     const p = this.list[i], s = this.sets.find((q) => q.layer === (p.layer ?? '')), k = s ? s.ps.indexOf(p) : -1; if (!s || k < 0) return;
-    const a = s.obj.geometry.getAttribute('position') as THREE.BufferAttribute; a.setY(k, on ? 1e7 : this.height!(p.x, -p.north) + 1); a.needsUpdate = true;
+    const a = s.obj.geometry.getAttribute('position') as THREE.BufferAttribute; a.setY(k, on || this.veiled.has(i) ? 1e7 : this.height!(p.x, -p.north) + 1); a.needsUpdate = true;
   }
+  /** Places left off the map for now, by index: what a filter in a list has ruled out. */
+  veiled: ReadonlySet<number> = new Set();
+  veil(ids: ReadonlySet<number>) { const was = this.veiled; this.veiled = ids; if (this.height) for (const i of new Set([...was, ...ids])) this.hide(i, i === this.lit); }
   lit: number | null = null; private lamp: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | null = null; private lampT = 0; private lampSet: { mat: THREE.PointsMaterial; obj: THREE.Points } | null = null;
   private size(layer?: string) { return (layer && this.style?.kinds?.[layer]?.size) || 1; }
   private grow(layer?: string) { return this.focused?.includes(layer ?? '') ? FOCUS : 1; }
