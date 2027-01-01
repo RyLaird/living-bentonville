@@ -95,7 +95,7 @@
         { "n": "Barn Burner" },
         { "n": "Schroen Train" },
         { "n": "Uwabami", "level": "easy", "group": "The Castle" },
-        { "n": "Firnas" },
+        { "n": "Firnas", "level": "easy" },
         { "n": "Wildfire", "level": "easy" },
         { "n": "Catapult", "level": "intermediate", "text": "The jump line." },
         { "n": "Medieval", "level": "intermediate", "text": "The longest way down." },
@@ -117,7 +117,7 @@
           "h": "The Castle",
           "p": [
             "The Castle is a hub at the northeast corner of Slaughter Pen. Seven trails drop from it, all one way downhill: Uwabami, Firnas, Wildfire, Catapult, Medieval, Dragon Scales and Loam Wolf. None is longer than half a mile, so it is a place to ride laps: pick a line down, take Climb Line or Lombard back up, and go again.",
-            "Start with Uwabami or Wildfire, the easy ones. Medieval and Catapult are intermediate, and Catapult is the one with jumps. Dragon Scales and Loam Wolf are difficult. Lombard is the easy climb back to the top, and Climb Line is shorter and harder. To get there on dirt, ride Medusa to its east end."
+            "Start with Uwabami, Firnas or Wildfire, the easy ones. Medieval and Catapult are intermediate, and Catapult is the one with jumps. Dragon Scales and Loam Wolf are difficult. Lombard is the easy climb back to the top, and Climb Line is shorter and harder. To get there on dirt, ride Medusa to its east end."
           ]
         },
         {
