@@ -5,10 +5,10 @@ the map; OZ is for checking until its use is agreed.
 
 ## Found on Google
 
-- [x] Text pages for Coler, Slaughter Pen and the Back 40 at `/trails/...`, with a small map and a table drawn from the baked trails, a
+- [x] Text pages for Coler, Slaughter Pen (with the Castle), the Back 40 and OZ Trails Bike Park at `/trails/...`, with a small map and a table drawn from the baked trails, a
       sitemap and a robots.txt (words in `pages.json`, drawn by `shared/pages.ts`)
 - [ ] Ryan's local knowledge on each page: favourite lines, where parking fills up, what dries first after rain
-- [ ] More pages once these bring visitors: Little Sugar (Tunnel Vision), Handcut Hollow, OZ Trails Bike Park
+- [ ] More pages once these bring visitors: Little Sugar (Tunnel Vision), Handcut Hollow
 
 ## Look of the trails
 

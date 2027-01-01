@@ -8,12 +8,13 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { City } from './city.ts';
 
-export interface PageTrail { n: string; also?: string[]; level?: 'easy' | 'intermediate' | 'difficult'; text?: string }
+export interface PageTrail { n: string; also?: string[]; level?: 'easy' | 'intermediate' | 'difficult'; text?: string; /** a heading over this trail and those after it */ group?: string }
 export interface Page {
   path: string; name: string; short: string; title: string; description: string; updated: string;
   /** a saved view in city.json `places`, where the map opens */
   view: string;
-  lede: string; starts: { n: string; text: string }[]; startsNote?: string; trails: PageTrail[];
+  lede: string; starts: { n: string; text: string; /** where it is, when the map has no trailhead of that name: metres east and north of the city's centre */ at?: [number, number] }[]; startsNote?: string; trails: PageTrail[];
+  /** a line added under the table */ note?: string;
   sections: { h: string; p: string[] }[]; sources: [string, string][];
 }
 /** one trail of o/trails.json; a line is [x, north, x, north, ...] in metres from the city's centre */
@@ -25,14 +26,14 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const rich = (s: string) => esc(s).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const LEVEL: Record<string, string> = { 'mtb-easiest': 'Easiest', 'mtb-easy': 'Easy', 'mtb-intermediate': 'Intermediate', 'mtb-difficult': 'Difficult', 'mtb-extreme': 'Extremely difficult', paved: 'Paved', 'mtb-unrated': 'Not rated', paths: 'Not rated' };
 
-export interface Row { n: string; text?: string; layer: string; level: string; mi: number; up?: number; down?: number; downhill: boolean }
+export interface Row { n: string; text?: string; layer: string; level: string; mi: number; up?: number; down?: number; downhill: boolean; group?: string }
 /** The trails a page lists, each with its pieces added up. One the map no longer has is left out. */
 export function rows(page: Page, trails: BakedTrail[]): Row[] {
   return page.trails.flatMap((t) => {
     const names = [t.n, ...(t.also ?? [])], ps = trails.filter((x) => names.includes(x.n) && x.sys === page.short); if (!ps.length) return [];
     const main = ps.reduce((a, b) => (b.km > a.km ? b : a)), sum = (k: 'up' | 'down') => (ps.every((p) => p[k] !== undefined) ? ps.reduce((a, p) => a + p[k]!, 0) * 3.28084 : undefined);
-    const layer = LEVEL[main.layer] === 'Not rated' && t.level ? `mtb-${t.level}` : main.layer, up = sum('up'), down = sum('down');
-    return [{ n: t.n, text: t.text, layer, level: LEVEL[layer] ?? 'Not rated', mi: ps.reduce((a, p) => a + p.km, 0) * 0.621371, up, down, downhill: ps.every((p) => p.way?.length) && (down ?? 0) > (up ?? 0) }];
+    const layer = t.level ? `mtb-${t.level}` : main.layer, up = sum('up'), down = sum('down');
+    return [{ n: t.n, text: t.text, group: t.group, layer, level: LEVEL[layer] ?? 'Not rated', mi: ps.reduce((a, p) => a + p.km, 0) * 0.621371, up, down, downhill: ps.every((p) => p.way?.length) && (down ?? 0) > (up ?? 0) }];
   });
 }
 
@@ -74,11 +75,11 @@ h1{font:500 clamp(34px,7vw,50px)/1.08 Newsreader,Georgia,serif;letter-spacing:-.
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;margin:12px 0 0;padding:0;font-size:14px;color:#f2eee5c0}i{display:inline-block;width:11px;height:11px;margin-right:8px;border-radius:50%;box-shadow:0 0 0 1.5px #f4efe1}
 ol{padding:0;margin:0 0 16px;list-style:none;counter-reset:s}ol li{counter-increment:s;position:relative;padding:0 0 12px 38px}ol li:before{content:counter(s);position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;background:#8f3f2a;color:#fffdf6;font-size:13px;font-weight:600;line-height:24px;text-align:center}ol b{display:block}ol span,td small{color:#f2eee5b8}
 table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th{font-weight:600;text-align:left}thead th{font-size:14px;color:#f2eee5b8;padding:8px 12px 8px 0}tbody th,td{padding:10px 12px 10px 0;border-top:1px solid #f2eee524;vertical-align:top}td small,th small{display:block;font-size:14px;font-weight:400;color:#f2eee5b8}td:nth-child(n+3),thead th:nth-child(n+3){text-align:right;white-space:nowrap}tr>:last-child{padding-right:0}
-.fine,footer{font-size:14px;color:#f2eee5b0}.fine{margin-top:14px}footer{margin-top:56px;padding-top:20px;padding-bottom:48px;border-top:1px solid #f2eee524}
+tbody .g th{padding-top:26px;border-top:0;font:500 20px/1.2 Newsreader,Georgia,serif;text-align:left}.g+tr>*{border-top-color:#f2eee566}.fine,footer{font-size:14px;color:#f2eee5b0}.fine{margin-top:14px}footer{margin-top:56px;padding-top:20px;padding-bottom:48px;border-top:1px solid #f2eee524}
 @media(max-width:560px){.pin circle{r:19px;stroke-width:3}.pin text{font-size:22px;transform:translateY(3px)}.bar text{font-size:22px}body{font-size:16px}table{font-size:15px}tbody th,td,thead th{padding-right:8px}td i{display:none}}`;
 
 export function renderPage(page: Page, all: Page[], city: City, b: Baked, base: string): string {
-  const list = rows(page, b.trails), at = page.starts.map((s) => b.places.find((p) => p.n === s.n && p.layer === 'trailheads')), placed = at.every(Boolean), pose = city.places?.find((p) => p[0] === page.view)?.[1];
+  const list = rows(page, b.trails), at = page.starts.map((s) => s.at ? { x: s.at[0], north: s.at[1] } : b.places.find((p) => p.n === s.n && p.layer === 'trailheads')), placed = at.every(Boolean), pose = city.places?.find((p) => p[0] === page.view)?.[1];
   const url = `${base}/${page.path}`, open = pose ? `/#${pose.x},${pose.z},${pose.dist},${pose.az},${pose.tilt}` : '/';
   const svg = list.length && placed ? map(page, b, list, at as { x: number; north: number }[]) : '';
   const lat = city.center.lat - (pose?.z ?? 0) / 110950, lon = city.center.lon + (pose?.x ?? 0) / (111320 * Math.cos((city.center.lat * Math.PI) / 180));
@@ -89,9 +90,9 @@ export function renderPage(page: Page, all: Page[], city: City, b: Baked, base: 
   const ft = (v: number) => `${Math.round(v).toLocaleString('en-US')} ft`, dot = (l: string) => `<i style="background:${esc(b.colors[l] ?? '#6b5235')}"></i>`;
   const table = list.length ? `<h2>Trails at ${esc(page.name.replace(/^The /, 'the '))}</h2>
 <table><thead><tr><th scope="col">Trail</th><th scope="col">Level</th><th scope="col">Length</th><th scope="col">Up / down</th></tr></thead><tbody>
-${list.map((r) => `<tr><th scope="row">${esc(r.n)}${r.text || r.downhill ? `<small>${esc([r.text, r.downhill ? 'One way, downhill.' : ''].filter(Boolean).join(' '))}</small>` : ''}</th><td>${dot(r.layer)}${esc(r.level)}</td><td>${r.mi.toFixed(1)} mi</td><td>${r.up === undefined || r.down === undefined ? '' : `${ft(r.up)}<small>${ft(r.down)}</small>`}</td></tr>`).join('\n')}
+${list.map((r) => `${r.group ? `<tr class="g"><th colspan="4" scope="colgroup">${esc(r.group)}</th></tr>` : ''}<tr><th scope="row">${esc(r.n)}${r.text || r.downhill ? `<small>${esc([r.text, r.downhill ? 'One way, downhill.' : ''].filter(Boolean).join(' '))}</small>` : ''}</th><td>${dot(r.layer)}${esc(r.level)}</td><td>${r.mi.toFixed(1)} mi</td><td>${r.up === undefined || r.down === undefined ? '' : `${ft(r.up)}<small>${ft(r.down)}</small>`}</td></tr>`).join('\n')}
 </tbody></table>
-<p class="fine">Trails, levels and lengths are from OpenStreetMap${page.trails.some((t) => t.level) ? `, with some levels from the ${esc(page.sources[0][0])}` : ''}. Climbing is measured from the USGS LiDAR survey. Numbers can differ a little from trail signs, and trails change, so follow the signs when you ride.</p>` : '';
+<p class="fine">Trails, levels and lengths are from OpenStreetMap${page.trails.some((t) => t.level) ? `, with some levels from ${/^City/.test(page.sources[0][0]) ? 'the ' : ''}${esc(page.sources[0][0])}` : ''}. Climbing is measured from the USGS LiDAR survey. Numbers can differ a little from trail signs, and trails change, so follow the signs when you ride.${page.note ? ` ${rich(page.note)}` : ''}</p>` : '';
   const order = ['mtb-easiest', 'mtb-easy', 'mtb-intermediate', 'mtb-difficult', 'mtb-extreme', 'mtb-unrated', 'paths', 'paved'], key = svg ? `<ul class="key">${order.filter((l) => list.some((r) => r.layer === l)).map((l) => `<li>${dot(l)}${LEVEL[l]}</li>`).join('')}</ul>` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14181d">

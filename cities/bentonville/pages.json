@@ -1,5 +1,5 @@
 {
-  "_about": "Text pages for people who find the site through a search, one for each trail system (shared/pages.ts draws them, at /trails/...). Words are ours. Lengths, climbs, levels and the small map are read from the baked trails when the page is served, so they follow every bake. trails: a name as the map shows it, 'also' for other names of the same trail, 'level' only where OpenStreetMap has none and a source in 'sources' gives one. starts: trailheads by their name on the map. Links in text are written [words](address). Change 'updated' when the words change.",
+  "_about": "Text pages for people who find the site through a search, one for each trail system (shared/pages.ts draws them, at /trails/...). Words are ours. Lengths, climbs, levels and the small map are read from the baked trails when the page is served, so they follow every bake. trails: a name as the map shows it, 'also' for other names of the same trail, 'level' only where OpenStreetMap has none, or has it wrong, and a source in 'sources' gives one, 'group' for a heading over it and those after it. starts: trailheads by their name on the map, or any spot given 'at' ([metres east, metres north] of the square). note: a line added under the table. Links in text are written [words](address). Change 'updated' when the words change.",
   "pages": [
     {
       "path": "trails/coler",
@@ -65,7 +65,7 @@
       "name": "Slaughter Pen",
       "short": "Slaughter Pen",
       "title": "Slaughter Pen mountain bike trails: map and levels",
-      "description": "Plan a ride at Slaughter Pen in Bentonville, Arkansas: a trail map, how hard, how long and how steep each trail is, where to start and how to ride there from downtown.",
+      "description": "Plan a ride at Slaughter Pen in Bentonville, Arkansas: a map of the trails and the Castle, how hard, how long and how steep each one is, and how to ride there from downtown.",
       "updated": "2027-01-01",
       "view": "Slaughter Pen",
       "lede": "Slaughter Pen is the trail system you can ride to straight from the town square. Its trails start near the town square and run north on both sides of the Razorback Greenway, past Crystal Bridges, so you can leave the car parked all day.",
@@ -76,7 +76,7 @@
       ],
       "startsNote": "The Razorback Greenway links all of it, so you can ride pavement out and dirt back, or the other way round.",
       "trails": [
-        { "n": "All-American", "also": ["All American"], "text": "The spine of the system, beside the Greenway." },
+        { "n": "All-American", "also": ["All American"], "text": "The spine of the system, beside the Greenway.", "group": "Around the Greenway" },
         { "n": "Seed Tick Shuffle" },
         { "n": "Heading Home" },
         { "n": "Tristan's Trail" },
@@ -94,7 +94,15 @@
         { "n": "Techgnar", "also": ["Tech Gnar"] },
         { "n": "Barn Burner" },
         { "n": "Schroen Train" },
-        { "n": "Medieval" }
+        { "n": "Uwabami", "group": "The Castle" },
+        { "n": "Firnas" },
+        { "n": "Wildfire" },
+        { "n": "Catapult", "text": "The jump line." },
+        { "n": "Medieval", "text": "The longest way down." },
+        { "n": "Dragon Scales" },
+        { "n": "Loam Wolf" },
+        { "n": "Climb Line", "text": "The short way back up." },
+        { "n": "Lombard", "text": "The longer way back up." }
       ],
       "sections": [
         {
@@ -106,6 +114,13 @@
           ]
         },
         {
+          "h": "The Castle",
+          "p": [
+            "The Castle is a hub at the northeast corner of Slaughter Pen. Seven trails drop from it, all one way downhill: Uwabami, Firnas, Wildfire, Catapult, Medieval, Dragon Scales and Loam Wolf. None is longer than half a mile, so it is a place to ride laps: pick a line down, take Climb Line or Lombard back up, and go again.",
+            "Not sure where to begin? Trailforks rates [Uwabami](https://www.trailforks.com/trails/uwabami/) green and [Medieval](https://www.trailforks.com/trails/medieval/) blue. Catapult is a [blue jump line](https://www.nwatrails.com/catapult) with tabletops and berms. To get there on dirt, ride Medusa to its east end."
+          ]
+        },
+        {
           "h": "Where the name comes from",
           "p": [
             "This was cattle land, and slaughter pens stood in the hollow; people called it Slaughter Pen Holler by the 1940s. The first five miles of trail were built in 2007, with more added in the years after. Singletracks tells [the whole story](https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/)."
@@ -114,11 +129,12 @@
         {
           "h": "Keep riding",
           "p": [
-            "Follow the Greenway north and you reach Bella Vista and [the Back 40](/trails/back-40). [Coler](/trails/coler) is a short ride west of downtown."
+            "Follow the Greenway north and you reach the [OZ Trails Bike Park](/trails/oz-trails-bike-park), then [the Back 40](/trails/back-40) in Bella Vista. [Coler](/trails/coler) is a short ride west of downtown."
           ]
         }
       ],
-      "sources": [["Singletracks", "https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/"]]
+      "sources": [["Singletracks", "https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/"]],
+      "note": "The survey is from 2015, so climbs on newer trails are approximate."
     },
     {
       "path": "trails/back-40",
@@ -176,11 +192,90 @@
         {
           "h": "More trails next door",
           "p": [
-            "Bella Vista has far more trail than the Back 40. The map also shows Tunnel Vision and the other trails on the west side of town."
+            "Bella Vista has far more trail than the Back 40. The map also shows Tunnel Vision and the other trails on the west side of town. If you would rather take a chairlift up, the [OZ Trails Bike Park](/trails/oz-trails-bike-park) is on the way from Bentonville."
           ]
         }
       ],
       "sources": [["City of Bella Vista", "https://bellavistaar.gov/the_back_40/"]]
+    },
+    {
+      "path": "trails/oz-trails-bike-park",
+      "name": "OZ Trails Bike Park",
+      "short": "OZ Trails Bike Park",
+      "title": "OZ Trails Bike Park: trail map, levels and tips",
+      "description": "Plan a day at OZ Trails Bike Park, the chairlift bike park between Bentonville and Bella Vista, Arkansas: a trail map, every level from easy to expert, what to bring and how to ride there.",
+      "updated": "2027-01-01",
+      "view": "OZ Trails Bike Park",
+      "lede": "OZ Trails Bike Park is the first lift-served bike park in Arkansas. A chairlift carries you and your bike to the top, and more than 20 miles of trail bring you back down. It opened in June 2026 on the highway between Bentonville and Bella Vista.",
+      "starts": [
+        { "n": "Park entrance", "at": [-2724, 7376], "text": "2726 Bella Vista Way, Bella Vista. Parking is free beside OZ Trails HQ, where you pick up your lift card." }
+      ],
+      "startsNote": "No car? The Razorback Greenway runs past the park, so you can ride there from Bentonville.",
+      "trails": [
+        { "n": "Fire Starter", "group": "Easy", "text": "The main easy way down from the top." },
+        { "n": "First Flight" },
+        { "n": "Glide Path", "also": ["Glidepath"], "level": "easy" },
+        { "n": "Horse Power" },
+        { "n": "Archimede's Flow", "group": "Intermediate" },
+        { "n": "Kilowatt" },
+        { "n": "Kitty Hawk" },
+        { "n": "Aqueduct" },
+        { "n": "Jet Stream" },
+        { "n": "Echo Chamber" },
+        { "n": "Lock and Key" },
+        { "n": "Fulcrum" },
+        { "n": "Sputnik" },
+        { "n": "Blue Marble" },
+        { "n": "Mission Control", "group": "Difficult" },
+        { "n": "Amplifier" },
+        { "n": "Event Horizon" },
+        { "n": "Feedback" },
+        { "n": "Photon" },
+        { "n": "Warp Drive" },
+        { "n": "Supersonic" },
+        { "n": "Apollo" },
+        { "n": "Low Frequency", "group": "Experts only" },
+        { "n": "Final Frontier" },
+        { "n": "Double Helix" },
+        { "n": "High Voltage" },
+        { "n": "Black Hole" }
+      ],
+      "note": "The survey is from 2015, before the park was built, so the climbs and drops here are approximate.",
+      "sections": [
+        {
+          "h": "Which trails to ride first",
+          "p": [
+            "First time on a lift, or new to riding: start with Fire Starter. It is the easy route from the top and connects to the rest of the park. Glide Path, First Flight and Horse Power are the other easy trails.",
+            "When those feel comfortable, Archimede's Flow, Kilowatt and Kitty Hawk are among the longer intermediate trails. The park has five levels, so move up one at a time."
+          ]
+        },
+        {
+          "h": "What to bring",
+          "p": [
+            "You need a helmet, closed-toe shoes and a bike with disc brakes. The park strongly recommends a full-face helmet on anything past the easy trails. Class 1 e-bikes are allowed, and bikes and gear can be rented at the park.",
+            "Every rider signs a waiver, and a parent or guardian signs for anyone under 18. Bring a photo ID on your first visit. To ride the lift you must be at least 42 inches tall and able to get on and off by yourself."
+          ]
+        },
+        {
+          "h": "Lift tickets and hours",
+          "p": [
+            "The lift needs a pass, and it does not run every day. As of January 2027 it is closed on Tuesdays and Wednesdays, and on Mondays too from January 25. Check [today's hours and passes](https://oztrailsbikepark.com/) before you go, and the park's [visitor guide](https://oztrailsbikepark.com/know-before-you-go) for the full rules."
+          ]
+        },
+        {
+          "h": "Not riding?",
+          "p": [
+            "The plaza, the restaurant and the two-mile hiking loop to the top do not need a lift pass, so friends and family can come along."
+          ]
+        },
+        {
+          "h": "Make a day of it",
+          "p": [
+            "[The Back 40](/trails/back-40) is just up the road in Bella Vista, and the Greenway south takes you to [Slaughter Pen](/trails/slaughter-pen) and back to the town square."
+          ]
+        }
+      ],
+      "sources": [["OZ Trails Bike Park", "https://oztrailsbikepark.com/"]]
     }
   ]
 }
