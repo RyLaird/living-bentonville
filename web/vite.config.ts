@@ -1,11 +1,14 @@
 import { defineConfig, type Plugin } from 'vite';
-import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CITY, ENGINE } from '../shared/city.ts';
+import { cityPages, readPages } from '../shared/pages.ts';
 const root = fileURLToPath(new URL('.', import.meta.url)), repo = join(root, '..');
 const cityDir = join(repo, 'cities', CITY.id), cityStatic = join(cityDir, 'static'), out = join(root, '../dist');
 const tiles = join(process.env.TILES_DIR ? resolve(repo, process.env.TILES_DIR) : join(root, 'public'), 'city');
+// the typefaces of the text pages, under fixed names (the app's own have a hash in theirs)
+const FONTS = { 'newsreader.woff2': '@fontsource/newsreader/files/newsreader-latin-500-normal.woff2', 'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2' };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 // a plain horizon for a city that has not drawn its own skyline for the loading screen
 const BOOT = '<svg viewBox="0 0 560 150" aria-hidden="true"><path class="ghost" pathLength="1" d="M0 128H560"/><path class="ink" pathLength="1" d="M0 128H560"/><path class="sea" d="M40 138q14-5 28 0t28 0M150 141q14-5 28 0t28 0 28 0M300 138q14-5 28 0t28 0M420 141q14-5 28 0t28 0 28 0"/></svg>';
@@ -22,7 +25,7 @@ const city: Plugin = {
     // the same credit About gives, for a reader without scripts
     const link = (t: string, u?: string) => (u ? `<a href="${esc(u)}">${esc(t)}</a>` : esc(t)), on = CITY.credit !== false;
     const by = [CITY.by ? `By ${link(CITY.by.name, CITY.by.url)}.` : '', on && CITY.repo !== ENGINE.repo ? `Built on ${link(ENGINE.title, ENGINE.repo)}.` : '', on && CITY.world !== false ? `Part of ${link(...ENGINE.world)}.` : ''].filter(Boolean).join(' ');
-    return html.replaceAll('%CITY_TITLE%', esc(CITY.title)).replaceAll('%CITY_NAME%', esc(CITY.name)).replaceAll('%CITY_REGION%', esc(CITY.region)).replaceAll('%CITY_DESC%', esc(CITY.description)).replaceAll('%CITY_PICTURE%', esc(CITY.text?.picture ?? CITY.title)).replaceAll('%CITY_LD%', () => ld).replaceAll('%CITY_BY%', () => (by ? `<p>${by}</p>` : '')).replaceAll('%CITY_BOOT%', boot);
+    return html.replaceAll('%CITY_TITLE%', esc(CITY.title)).replaceAll('%CITY_NAME%', esc(CITY.name)).replaceAll('%CITY_REGION%', esc(CITY.region)).replaceAll('%CITY_DESC%', esc(CITY.description)).replaceAll('%CITY_PICTURE%', esc(CITY.text?.picture ?? CITY.title)).replaceAll('%CITY_LD%', () => ld).replaceAll('%CITY_BY%', () => (CITY.text?.guides?.length ? `<p>Trail guides: ${CITY.text.guides.map(([t, u]) => link(t, u)).join(', ')}.</p>` : '') + (by ? `<p>${by}</p>` : '')).replaceAll('%CITY_BOOT%', boot);
   },
   configureServer(s) {
     // the baked tiles, kept gzipped on disk
@@ -33,6 +36,13 @@ const city: Plugin = {
       else if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); }
       else { res.statusCode = 404; res.end(); }
     });
+    // the city's text pages, drawn again for each look so an edit shows on reload
+    s.middlewares.use((req, res, next) => {
+      const rel = (req.url ?? '').split('?')[0].slice(1), font = FONTS[rel.replace(/^fonts\//, '') as keyof typeof FONTS];
+      if (rel.startsWith('fonts/') && font) { res.setHeader('content-type', 'font/woff2'); createReadStream(join(repo, 'node_modules', font)).pipe(res); return; }
+      const t = cityPages(CITY, cityDir, tiles, '')(rel); if (!t) return next();
+      res.setHeader('content-type', t.type); res.end(t.body);
+    });
     // the city's own pictures and film
     s.middlewares.use((req, res, next) => {
       const rel = normalize(decodeURIComponent((req.url ?? '').split('?')[0])).replace(/^([/\\])+/, ''), p = join(cityStatic, rel);
@@ -40,7 +50,10 @@ const city: Plugin = {
       const ext = /\.[a-z0-9]+$/i.exec(p)?.[0].toLowerCase() ?? ''; res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream'); createReadStream(p).pipe(res);
     });
   },
-  closeBundle() { if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true }); },
+  closeBundle() {
+    if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true });
+    if (readPages(cityDir).length) { mkdirSync(join(out, 'fonts'), { recursive: true }); for (const [to, from] of Object.entries(FONTS)) cpSync(join(repo, 'node_modules', from), join(out, 'fonts', to)); }
+  },
 };
 
 export default defineConfig({

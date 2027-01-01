@@ -1,0 +1,186 @@
+{
+  "_about": "Text pages for people who find the site through a search, one for each trail system (shared/pages.ts draws them, at /trails/...). Words are ours. Lengths, climbs, levels and the small map are read from the baked trails when the page is served, so they follow every bake. trails: a name as the map shows it, 'also' for other names of the same trail, 'level' only where OpenStreetMap has none and a source in 'sources' gives one. starts: trailheads by their name on the map. Links in text are written [words](address). Change 'updated' when the words change.",
+  "pages": [
+    {
+      "path": "trails/coler",
+      "name": "Coler Mountain Bike Preserve",
+      "short": "Coler",
+      "title": "Coler mountain bike trails: map, levels and parking",
+      "description": "Plan a ride at Coler Mountain Bike Preserve in Bentonville, Arkansas: a trail map, how hard, how long and how steep each trail is, where to park and where to get coffee.",
+      "updated": "2027-01-01",
+      "view": "Coler Preserve",
+      "lede": "Coler is a wooded valley on the west side of Bentonville with more than 20 miles of trail, close enough to ride to from the town square. Riders usually start at its high point, the Hub, and choose how hard they want to come down.",
+      "starts": [
+        { "n": "Coler South Gateway", "text": "On NW 3rd Street. The closest entrance to downtown." },
+        { "n": "Coler Grove", "text": "Off NW 3rd Street. The largest parking lot." },
+        { "n": "Coler North Gateway", "text": "11840 Peach Orchard Road, at the north end of the valley." }
+      ],
+      "startsNote": "Riding from downtown? 3rd Street is one of the best ways in. The paved Applegate Trail connects the preserve with downtown, free of cars.",
+      "trails": [
+        { "n": "Family Flow", "text": "The gentle way down." },
+        { "n": "Good Vibrations" },
+        { "n": "Esther's Loop", "text": "The long easy loop." },
+        { "n": "Oscar's Loop" },
+        { "n": "Fireline" },
+        { "n": "Thunder Dome Left" },
+        { "n": "Thunder Dome Right" },
+        { "n": "Cleared for Take-Off" },
+        { "n": "Dirt Therapy" },
+        { "n": "Copperhead Road" },
+        { "n": "Here's Johnny" },
+        { "n": "Rock Salad" },
+        { "n": "Rock Soft" },
+        { "n": "Rock Solid" },
+        { "n": "Cease and Desist" },
+        { "n": "Drop the Hammer", "text": "The hardest rating at Coler." },
+        { "n": "Applegate Trail", "text": "Paved, and free of cars." }
+      ],
+      "sections": [
+        {
+          "h": "Which trails to ride first",
+          "p": [
+            "New to mountain biking, or riding with kids: start with Family Flow and Good Vibrations, then Esther's Loop when you want a longer ride.",
+            "Comfortable on intermediate trails: Fireline drops from the Hub. Thunder Dome Left and Right are at the south end, near the Coler Grove parking lot, with a paved climb back to the top.",
+            "Looking for rock and steeper lines: Rock Salad, Rock Soft, Rock Solid and Cease and Desist are all rated difficult, and all one way downhill."
+          ]
+        },
+        {
+          "h": "Coffee, lunch and a place to finish",
+          "p": [
+            "Airship Coffee sits in the middle of the preserve, and you can only get there on a bike or on foot. It is a must for a first visit.",
+            "A good Coler day: coffee at Airship in the morning, lunch at Archie's Sandwichery on Walton Boulevard, which you can ride to, and a finish at The HUB Bike Lounge, a bar in town that is a favorite with riders. It is not the same place as the Hub at the top of Coler."
+          ]
+        },
+        {
+          "h": "Hours, camping and rules",
+          "p": [
+            "The preserve is free and opens at sunrise. There is a campground for tents, vans and bikepackers. Class 1 e-bikes are allowed on the trails, and dogs must be on a leash. The Peel Compton Foundation runs Coler and has the [closing time and current details](https://peelcompton.org/visit-coler)."
+          ]
+        }
+      ],
+      "sources": [["Peel Compton Foundation", "https://peelcompton.org/visit-coler"]]
+    },
+    {
+      "path": "trails/slaughter-pen",
+      "name": "Slaughter Pen",
+      "short": "Slaughter Pen",
+      "title": "Slaughter Pen mountain bike trails: map and levels",
+      "description": "Plan a ride at Slaughter Pen in Bentonville, Arkansas: a trail map, how hard, how long and how steep each trail is, where to start and how to ride there from downtown.",
+      "updated": "2027-01-01",
+      "view": "Slaughter Pen",
+      "lede": "Slaughter Pen is the trail system you can ride to straight from the town square. Its trails start near the town square and run north on both sides of the Razorback Greenway, past Crystal Bridges, so you can leave the car parked all day.",
+      "starts": [
+        { "n": "Slaughter Pen Trailhead", "text": "A few blocks from the town square, at the south end of All-American." },
+        { "n": "Park Springs Park Trailhead", "text": "Just north of downtown." },
+        { "n": "Wishing Springs Trailhead", "text": "At the north end, toward Bella Vista." }
+      ],
+      "startsNote": "The Razorback Greenway links all of it, so you can ride pavement out and dirt back, or the other way round.",
+      "trails": [
+        { "n": "All-American", "also": ["All American"], "text": "The spine of the system, beside the Greenway." },
+        { "n": "Seed Tick Shuffle" },
+        { "n": "Heading Home" },
+        { "n": "Tristan's Trail" },
+        { "n": "Red Barn" },
+        { "n": "Walter's Whistler" },
+        { "n": "Armadillo's Last Stand" },
+        { "n": "Tatamagouche", "text": "The longest intermediate trail here." },
+        { "n": "Medusa" },
+        { "n": "Angus Chute" },
+        { "n": "Ozone" },
+        { "n": "Razorback Ridge" },
+        { "n": "Urban Trail" },
+        { "n": "Hammer Down" },
+        { "n": "Rotten to the Core" },
+        { "n": "Techgnar", "also": ["Tech Gnar"] },
+        { "n": "Barn Burner" },
+        { "n": "Schroen Train" },
+        { "n": "Medieval" }
+      ],
+      "sections": [
+        {
+          "h": "Which trails to ride first",
+          "p": [
+            "First time here: ride All-American from downtown. It is rated easy, it is close to the Greenway, and you can hop onto the pavement when you have had enough.",
+            "Comfortable on intermediate trails: Tatamagouche, Medusa, Angus Chute and Armadillo's Last Stand are the longer intermediate rides.",
+            "For something harder, Techgnar and Barn Burner are short, rated difficult and one way downhill."
+          ]
+        },
+        {
+          "h": "Where the name comes from",
+          "p": [
+            "This was cattle land, and slaughter pens stood in the hollow; people called it Slaughter Pen Holler by the 1940s. The first five miles of trail were built in 2007, with more added in the years after. Singletracks tells [the whole story](https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/)."
+          ]
+        },
+        {
+          "h": "Keep riding",
+          "p": [
+            "Follow the Greenway north and you reach Bella Vista and [the Back 40](/trails/back-40). [Coler](/trails/coler) is a short ride west of downtown."
+          ]
+        }
+      ],
+      "sources": [["Singletracks", "https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/"]]
+    },
+    {
+      "path": "trails/back-40",
+      "name": "The Back 40",
+      "short": "Back 40",
+      "title": "Back 40 trail, Bella Vista: loop map and trailheads",
+      "description": "Plan a ride on the Back 40 in Bella Vista, Arkansas: a map of the loop, its length and climbing, the trails that branch off it, all the trailheads and how to ride there from Bentonville.",
+      "updated": "2027-01-01",
+      "view": "Back 40, Bella Vista",
+      "lede": "The Back 40 is a loop of more than 21 miles through the hills and hollows of Bella Vista, just north of Bentonville. Shorter trails branch off it, and the whole system comes to about 40 miles, so you can ride it as one big day or a piece at a time.",
+      "starts": [
+        { "n": "Blowing Springs Trailhead", "text": "Off Mercy Way. The closest to Bentonville and the Greenway." },
+        { "n": "Buckingham Trailhead", "text": "Trafalgar Road and Buckingham Drive." },
+        { "n": "Metfield Trailhead", "text": "Commonwealth Road, by the pump track." },
+        { "n": "Mulligan Trailhead", "text": "For Mulligan, the easy trail." },
+        { "n": "Lake Ann Trailhead", "text": "Castleford Drive." },
+        { "n": "BVCC Trailhead", "text": "Bella Vista Community Church, off Lancashire Boulevard." },
+        { "n": "Gainsford Trailhead", "text": "Gainsford Drive. The city calls it Bear Hollow." },
+        { "n": "Tower Trailhead", "text": "Kettering Circle, off Bethnal Road." }
+      ],
+      "startsNote": "The City of Bella Vista has [driving directions to each trailhead](https://bellavistaar.gov/the_back_40/).",
+      "trails": [
+        { "n": "Back 40 Loop", "also": ["Back 40"], "text": "The main loop." },
+        { "n": "Mulligan", "text": "The easy one." },
+        { "n": "Buckingham Cutoff" },
+        { "n": "Flo Ride", "level": "intermediate" },
+        { "n": "Pinyon Creek", "level": "intermediate" },
+        { "n": "Rago", "level": "intermediate" },
+        { "n": "SBAT", "level": "intermediate" },
+        { "n": "Taylor Homestead", "level": "intermediate" },
+        { "n": "The Ledges" },
+        { "n": "Lookout", "level": "difficult" },
+        { "n": "Summit School", "level": "difficult" }
+      ],
+      "sections": [
+        {
+          "h": "How hard is the Back 40?",
+          "p": [
+            "The loop is rated intermediate, but it is long and the climbing adds up, so treat it as a real day out. Carry water and food, and know where you could cut it short.",
+            "Want a taste first? Mulligan is short and easy. The Ledges, Lookout and Summit School are the harder trails off the loop."
+          ]
+        },
+        {
+          "h": "Ride there from Bentonville",
+          "p": [
+            "Our favorite way to do it: take the Razorback Greenway between Bentonville and Bella Vista, ride the trails beside it, and finish back in town, where the food and the beer are."
+          ]
+        },
+        {
+          "h": "Hours and rules",
+          "p": [
+            "The trails are open every day from 5 am to 10 pm. They do not close for weather, so use your judgment when it is wet. Class 1 e-bikes are allowed. Bikes yield to everyone else, and riders going down yield to riders coming up. The city keeps [the rules](https://www.bellavistaar.gov/city_departments/community_development/trails/rules_and_trail_etiquette.php) and [answers to common questions](https://bellavistaar.gov/city_departments/community_development/trails/trails_faqs.php)."
+          ]
+        },
+        {
+          "h": "More trails next door",
+          "p": [
+            "Bella Vista has far more trail than the Back 40. The map also shows Tunnel Vision and the other trails on the west side of town."
+          ]
+        }
+      ],
+      "sources": [["City of Bella Vista", "https://bellavistaar.gov/the_back_40/"]]
+    }
+  ]
+}

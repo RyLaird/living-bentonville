@@ -3,6 +3,13 @@
 What we mean to build, roughly in order. Small quick fixes live in `BUGS.md`. Data rules are in `bake/README.md`: only OpenStreetMap and our own lists go into
 the map; OZ is for checking until its use is agreed.
 
+## Found on Google
+
+- [x] Text pages for Coler, Slaughter Pen and the Back 40 at `/trails/...`, with a small map and a table drawn from the baked trails, a
+      sitemap and a robots.txt (words in `pages.json`, drawn by `shared/pages.ts`)
+- [ ] Ryan's local knowledge on each page: favourite lines, where parking fills up, what dries first after rain
+- [ ] More pages once these bring visitors: Little Sugar (Tunnel Vision), Handcut Hollow, OZ Trails Bike Park
+
 ## Look of the trails
 
 - [x] Trail layers on the map, one per difficulty (`bake/trail_layers.py`)

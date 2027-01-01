@@ -177,6 +177,11 @@
     "welcomeTouch": "Welcome to Bentonville. Every trail here is on the map: tap one to see where it goes, how hard it is and how much it climbs, or ride it from its card.",
     "intro": "A living map of Bentonville, Arkansas. I built this interactive map to showcase our town, so pan around and let me know what you think! Trails, trail systems, trailheads and places come from OpenStreetMap, mapped by local riders and volunteers. The ground is the USGS LiDAR survey of Benton County. The sun and weather follow the real ones.",
     "legend": false,
+    "guides": [
+      ["Coler: trails, levels and parking", "/trails/coler"],
+      ["Slaughter Pen: trails and where to start", "/trails/slaughter-pen"],
+      ["The Back 40: the loop and its trailheads", "/trails/back-40"]
+    ],
     "moreTitle": "Ride with care",
     "soon": [
       "Design my ride: plan a day around the trails, from a quick lap to Bentonville's classic big rides.",

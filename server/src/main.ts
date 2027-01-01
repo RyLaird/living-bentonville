@@ -11,9 +11,10 @@ import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
-import { cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesCity, tilesDir } from './core/load.ts';
+import { CITY_DIR, cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesCity, tilesDir } from './core/load.ts';
 import type { AdapterContext } from './core/adapter.ts';
 import { CITY } from '../../shared/city.ts';
+import { cityPages } from '../../shared/pages.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
@@ -86,6 +87,7 @@ const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsi
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
+const textPage = cityPages(CITY, CITY_DIR, tilesDir(), PUBLIC_URL);
 function index(req: IncomingMessage, res: ServerResponse) {
   indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
@@ -95,6 +97,9 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
   const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
   if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
+  const text = textPage(rel);
+  if (text) { const b = Buffer.from(text.body); res.writeHead(200, { ...SECURITY, 'content-type': text.type, 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(b.length) }); res.end(req.method === 'HEAD' ? undefined : b); return; }
+  if (/[/\\]$/.test(rel) && textPage(rel.slice(0, -1))) { res.writeHead(301, { ...SECURITY, location: '/' + rel.slice(0, -1) }).end(); return; }
   if (/^city\/past\/[^/]+\//.test(rel)) return past(res, rel);
   if (/^city\/tours\/(audio|img)\//.test(rel)) return tourMedia(res, rel);
   if (/^city\/wiki\//.test(rel)) return wiki(req, res, rel);

@@ -101,6 +101,8 @@ export interface City {
     bikeshare?: string; layers?: Record<string, string>;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
+    /** the city's text pages (pages.json) as [label, address], listed in About and for a reader without scripts */
+    guides?: [string, string][];
     /** the heading over those paragraphs, when "More to find" does not fit */
     moreTitle?: string;
     /** About's "Coming soon": one short line for each feature on the way */
