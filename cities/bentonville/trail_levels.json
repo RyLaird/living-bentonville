@@ -1,0 +1,10 @@
+{
+  "_about": "Our own difficulty ratings, over OpenStreetMap's (mtb:scale:imba). trail_layers.py and ride_graph.py read this. By trail system, then level (easiest, easy, intermediate, difficult or extreme), then the trails' names as the map shows them. Our own riding or OpenStreetMap only: never copy OZ Trails data here. Ratings by Ryan, January 2027.",
+  "systems": {
+    "Slaughter Pen": {
+      "easy": ["Uwabami", "Firnas", "Wildfire", "Lombard"],
+      "intermediate": ["Medieval", "Catapult", "Climb Line"],
+      "difficult": ["Dragon Scales", "Loam Wolf"]
+    }
+  }
+}

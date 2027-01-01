@@ -20,6 +20,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, 'tools', 'bake')]
 import numpy as np, osmium
 from geo import CITY, GX0, TILE, TY1, fwd, inv
 import trail_climb as tc
+from levels import own_levels
 
 GEO = os.path.join(ROOT, '.geo', 'bentonville')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'web', 'public', 'city')
@@ -36,7 +37,9 @@ PAVED = {'paved bike trail', 'paved path'}
 load = lambda n: json.load(open(os.path.join(GEO, n), encoding='utf8'))['features']
 SEG = {s['id']: s['properties'] for s in load('segments.geojson')}
 RETIRED = {s['id'] for s in load('trails.geojson')} - set(SEG)
-IMBA = {t['id']: t['properties'].get('imba', '') for t in load('trails_merged.geojson')}
+MERGED = load('trails_merged.geojson')
+OURS = own_levels(MERGED)  # our own ratings win over OpenStreetMap's
+IMBA = {t['id']: t['properties'].get('imba', '') for t in MERGED}
 LABEL_AS = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'systems.json'), encoding='utf8')).get('labels', {})
 ONE_WAY = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'one_way.json'), encoding='utf8'))
 
@@ -69,7 +72,7 @@ def kind_of(wid, t):
         # a dirt path with no word on bikes may be a hiking trail: usable, but not what a ride is made of
         if not mtb and bike not in YES:
             return 2, -1
-        i = t.get('mtb:scale:imba') or IMBA.get(s.get('trail'), '')
+        i = OURS.get(s.get('trail')) or t.get('mtb:scale:imba') or IMBA.get(s.get('trail'), '')
         return 0, int(i) if i in ('0', '1', '2', '3', '4') else -1
     if s.get('kind') in PAVED or hw == 'cycleway':
         return 1, -1

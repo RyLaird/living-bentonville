@@ -22,6 +22,8 @@ All output is in `.geo/bentonville/`, which is not committed.
 - **`one_way.json`**: one-way trails, on top of OpenStreetMap's tags. `down` adds downhill-only trails OpenStreetMap does
   not mark; `not` takes the arrows off one it marks wrongly. Run `trail_layers.py` after editing. It also prints trails
   whose name or description suggests one-way but have no tag, as leads to check.
+- **`trail_levels.json`**: our own difficulty ratings, over OpenStreetMap's. Run `trail_layers.py` after editing, then
+  `ride_graph.py` so Deal me a day knows them too.
 - **`systems.json`**: trail systems OpenStreetMap does not outline as a park, by trail name or by town.
 
 ## To do

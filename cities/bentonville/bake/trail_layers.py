@@ -14,6 +14,7 @@ then reload the page.
 Plain Python: no libraries beyond the standard ones.
 """
 import collections, gzip, hashlib, json, math, os, re, sys, time
+from levels import own_levels
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 GEO = os.path.join(ROOT, '.geo', 'bentonville')
@@ -105,7 +106,10 @@ def load(name):
 merged = load('trails_merged.geojson')
 cf = os.path.join(GEO, 'trail_climb.json')
 climb_of = json.load(open(cf, encoding='utf8')) if os.path.exists(cf) else {}  # trail id -> [climb, descent, high, low] from LiDAR
-trail_imba = {t['id']: t['properties'].get('imba', '') for t in merged}
+OURS = own_levels(merged)  # our own ratings win over OpenStreetMap's
+for t in merged:
+    t['properties']['imba'] = OURS.get(t['id'], t['properties'].get('imba', ''))
+trail_imba = {t['id']: t['properties']['imba'] for t in merged}
 
 # one-way trails: OpenStreetMap's tags, corrected by our own list (one_way.json)
 ONE_WAY = json.load(open(os.path.join(ROOT, 'cities', 'bentonville', 'one_way.json'), encoding='utf8'))
@@ -170,7 +174,7 @@ for s in load('segments.geojson'):
     if kind in ('paved bike trail', 'paved path'):
         lid = 'paved'
     elif kind in ('mtb', 'natural surface'):
-        lid = BY_IMBA.get(p.get('mtb:scale:imba') or trail_imba.get(p.get('trail'), ''), 'mtb-unrated')
+        lid = BY_IMBA.get(OURS.get(p.get('trail')) or p.get('mtb:scale:imba') or trail_imba.get(p.get('trail'), ''), 'mtb-unrated')
     else:
         lid = 'paths'
     pts = simplify([fwd(c[0], c[1]) for c in cs])
