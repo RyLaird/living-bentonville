@@ -67,7 +67,9 @@ the map; OZ is for checking until its use is agreed.
 
 - [ ] The "City activity" box, recast for riders: trail closures and construction, weather that matters for riding,
       bike events, and what is on in Bentonville. Sources to find and verify one by one.
-- [ ] **Bike events**: races, group rides, Bentonville Bike Fest, OZ Trails Off-Road (sources to verify)
+- [x] **Bike events** (done: Find rides and events): weekly group rides and big events as calendar pins, Bentonville Bike Fest's
+      grounds in 3D. The list is ours, in `static/events.json`: edit it and reload, no bake. Recheck it each season.
+      `?date=2027-09-24` shows the map as on that day
 - [ ] **Bentonville schedule**: events in town (Visit Bentonville, the city, the Momentary, Crystal Bridges), if published openly
 
 ## Weather for planning

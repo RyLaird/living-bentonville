@@ -187,7 +187,6 @@
     "soon": [
       "Design my ride: plan a day around the trails, from a quick lap to Bentonville's classic big rides.",
       "Trail conditions: which systems are dry enough to ride after rain.",
-      "Bike events and group rides, from races to Bike Fest.",
       "Weather alerts for storms and flash floods in Benton County.",
       "Find a place to stay, close to the trails."
     ],
@@ -304,6 +303,10 @@
     {
       "id": "trails",
       "label": "Find a trail"
+    },
+    {
+      "id": "events",
+      "label": "Find rides and events"
     },
     {
       "id": "eat",

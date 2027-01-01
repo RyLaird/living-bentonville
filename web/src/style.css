@@ -131,3 +131,14 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
   .grip{display:none}.panel.peek{max-height:none}
   .drawer,.d-sources{left:auto;width:360px}
 }
+/* rides and events: calendar pins on the map (daypins.ts), and the same page beside each line of the list */
+.daypins{position:fixed;inset:0;overflow:hidden;pointer-events:none}.daypins[hidden]{display:none}
+.dp{position:absolute;left:0;top:0;padding:0 0 8px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;pointer-events:auto;opacity:.88;transform-origin:50% 100%}.dp:hover,.dp:focus-visible,.dp.now,.dp.lit{opacity:1;z-index:9999!important}
+.dp .pg,.cal{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;border:2px solid #7a3350;background:linear-gradient(#7a3350 9px,#f4efe1 9px);color:#3a1a28;line-height:1}
+.dp .pg{position:relative;width:38px;height:36px;padding-top:8px;border-radius:8px;filter:drop-shadow(0 2px 4px #0007)}.dp .pg b{font-size:12px;font-weight:750;letter-spacing:.02em}
+.dp .pg:before,.cal:before{content:'';position:absolute;left:8px;right:8px;top:2px;height:3px;background:radial-gradient(circle at 1.5px 1.5px,#f4efe1 1.5px,#0000 1.8px) 0 0/calc(100% - 3px) 3px}
+.dp .pg:after{content:'';position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:solid #0000;border-width:9px 7px 0;border-top-color:#7a3350}
+.dp.big .pg{width:46px;height:46px}.dp.big .pg b:last-child{font-size:18px}.dp.big .pg b:first-child{font-size:10.5px}.dp.now .pg{width:50px;height:46px}.dp.now .pg b{font-size:15px}.dp.now.big .pg{width:58px;height:58px}.dp.now.big .pg b:last-child{font-size:24px}.dp.lit .pg{outline:2.5px solid #f4efe1}
+.dp .nm{position:absolute;left:calc(100% + 7px);top:calc(50% - 4px);transform:translateY(-50%);white-space:nowrap;text-align:left;color:#fffdf6;font-size:12.5px;font-weight:600;text-shadow:0 0 3px #1a1c1ee0,0 0 8px #1a1c1eb0,0 1px 2px #1a1c1e}.dp .nm small{display:block;font-size:11px;font-weight:500;color:#f3d9a0}.dp.left .nm{left:auto;right:calc(100% + 7px);text-align:right}.dp.mute:not(:hover):not(:focus-visible):not(.lit) .nm{display:none}
+.xlist .rv{display:grid;grid-template-columns:42px 1fr;gap:11px;align-items:center;justify-content:start;text-align:left}.cal{position:relative;width:42px;height:38px;padding-top:8px;border-radius:7px}.cal b{font-size:12px;font-weight:750}.cal b:nth-child(2){font-size:14px}.cal b:first-child:not(:last-child){font-size:9.5px}.rv.rest{opacity:.62}.xlist .rv.now{background:#f2eee51f}
+.ambient .daypins{opacity:0;pointer-events:none}.ambient .dp{pointer-events:none}body:has(#ridebar) .daypins{display:none}
