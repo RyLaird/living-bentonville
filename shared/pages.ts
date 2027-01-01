@@ -14,6 +14,7 @@ export interface Page {
   /** a saved view in city.json `places`, where the map opens */
   view: string;
   lede: string; starts: { n: string; text: string; /** where it is, when the map has no trailhead of that name: metres east and north of the city's centre */ at?: [number, number] }[]; startsNote?: string; trails: PageTrail[];
+  /** who gave the levels set here, when not the first of `sources` */ levelsFrom?: string;
   /** a line added under the table */ note?: string;
   sections: { h: string; p: string[] }[]; sources: [string, string][];
 }
@@ -92,7 +93,7 @@ export function renderPage(page: Page, all: Page[], city: City, b: Baked, base: 
 <table><thead><tr><th scope="col">Trail</th><th scope="col">Level</th><th scope="col">Length</th><th scope="col">Up / down</th></tr></thead><tbody>
 ${list.map((r) => `${r.group ? `<tr class="g"><th colspan="4" scope="colgroup">${esc(r.group)}</th></tr>` : ''}<tr><th scope="row">${esc(r.n)}${r.text || r.downhill ? `<small>${esc([r.text, r.downhill ? 'One way, downhill.' : ''].filter(Boolean).join(' '))}</small>` : ''}</th><td>${dot(r.layer)}${esc(r.level)}</td><td>${r.mi.toFixed(1)} mi</td><td>${r.up === undefined || r.down === undefined ? '' : `${ft(r.up)}<small>${ft(r.down)}</small>`}</td></tr>`).join('\n')}
 </tbody></table>
-<p class="fine">Trails, levels and lengths are from OpenStreetMap${page.trails.some((t) => t.level) ? `, with some levels from ${/^City/.test(page.sources[0][0]) ? 'the ' : ''}${esc(page.sources[0][0])}` : ''}. Climbing is measured from the USGS LiDAR survey. Numbers can differ a little from trail signs, and trails change, so follow the signs when you ride.${page.note ? ` ${rich(page.note)}` : ''}</p>` : '';
+<p class="fine">Trails, levels and lengths are from OpenStreetMap${page.trails.some((t) => t.level) ? `, with some levels from ${page.levelsFrom ? esc(page.levelsFrom) : `${/^City/.test(page.sources[0][0]) ? 'the ' : ''}${esc(page.sources[0][0])}`}` : ''}. Climbing is measured from the USGS LiDAR survey. Numbers can differ a little from trail signs, and trails change, so follow the signs when you ride.${page.note ? ` ${rich(page.note)}` : ''}</p>` : '';
   const order = ['mtb-easiest', 'mtb-easy', 'mtb-intermediate', 'mtb-difficult', 'mtb-extreme', 'mtb-unrated', 'paths', 'paved'], key = svg ? `<ul class="key">${order.filter((l) => list.some((r) => r.layer === l)).map((l) => `<li>${dot(l)}${LEVEL[l]}</li>`).join('')}</ul>` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14181d">

@@ -1,5 +1,5 @@
 {
-  "_about": "Text pages for people who find the site through a search, one for each trail system (shared/pages.ts draws them, at /trails/...). Words are ours. Lengths, climbs, levels and the small map are read from the baked trails when the page is served, so they follow every bake. trails: a name as the map shows it, 'also' for other names of the same trail, 'level' only where OpenStreetMap has none, or has it wrong, and a source in 'sources' gives one, 'group' for a heading over it and those after it. starts: trailheads by their name on the map, or any spot given 'at' ([metres east, metres north] of the square). note: a line added under the table. Links in text are written [words](address). Change 'updated' when the words change.",
+  "_about": "Text pages for people who find the site through a search, one for each trail system (shared/pages.ts draws them, at /trails/...). Words are ours. Lengths, climbs, levels and the small map are read from the baked trails when the page is served, so they follow every bake. trails: a name as the map shows it, 'also' for other names of the same trail, 'level' only where OpenStreetMap has none, or has it wrong, and a source in 'sources' (or a rider we trust, then named in 'levelsFrom') gives one, 'group' for a heading over it and those after it. starts: trailheads by their name on the map, or any spot given 'at' ([metres east, metres north] of the square). note: a line added under the table. Links in text are written [words](address). Change 'updated' when the words change.",
   "pages": [
     {
       "path": "trails/coler",
@@ -94,15 +94,15 @@
         { "n": "Techgnar", "also": ["Tech Gnar"] },
         { "n": "Barn Burner" },
         { "n": "Schroen Train" },
-        { "n": "Uwabami", "group": "The Castle" },
+        { "n": "Uwabami", "level": "easy", "group": "The Castle" },
         { "n": "Firnas" },
-        { "n": "Wildfire" },
-        { "n": "Catapult", "text": "The jump line." },
-        { "n": "Medieval", "text": "The longest way down." },
-        { "n": "Dragon Scales" },
-        { "n": "Loam Wolf" },
-        { "n": "Climb Line", "text": "The short way back up." },
-        { "n": "Lombard", "text": "The longer way back up." }
+        { "n": "Wildfire", "level": "easy" },
+        { "n": "Catapult", "level": "intermediate", "text": "The jump line." },
+        { "n": "Medieval", "level": "intermediate", "text": "The longest way down." },
+        { "n": "Dragon Scales", "level": "difficult" },
+        { "n": "Loam Wolf", "level": "difficult" },
+        { "n": "Climb Line", "level": "intermediate", "text": "The short way back up. One way, uphill." },
+        { "n": "Lombard", "level": "easy", "text": "The longer, easier way back up. One way, uphill." }
       ],
       "sections": [
         {
@@ -117,7 +117,7 @@
           "h": "The Castle",
           "p": [
             "The Castle is a hub at the northeast corner of Slaughter Pen. Seven trails drop from it, all one way downhill: Uwabami, Firnas, Wildfire, Catapult, Medieval, Dragon Scales and Loam Wolf. None is longer than half a mile, so it is a place to ride laps: pick a line down, take Climb Line or Lombard back up, and go again.",
-            "Not sure where to begin? Trailforks rates [Uwabami](https://www.trailforks.com/trails/uwabami/) green and [Medieval](https://www.trailforks.com/trails/medieval/) blue. Catapult is a [blue jump line](https://www.nwatrails.com/catapult) with tabletops and berms. To get there on dirt, ride Medusa to its east end."
+            "Start with Uwabami or Wildfire, the easy ones. Medieval and Catapult are intermediate, and Catapult is the one with jumps. Dragon Scales and Loam Wolf are difficult. Lombard is the easy climb back to the top, and Climb Line is shorter and harder. To get there on dirt, ride Medusa to its east end."
           ]
         },
         {
@@ -134,6 +134,7 @@
         }
       ],
       "sources": [["Singletracks", "https://www.singletracks.com/mtb-trails/from-steak-to-singletrack-how-bentonvilles-slaughter-pen-trails-helped-carve-its-future/"]],
+      "levelsFrom": "local riders",
       "note": "The survey is from 2015, so climbs on newer trails are approximate."
     },
     {
@@ -206,9 +207,9 @@
       "description": "Plan a day at OZ Trails Bike Park, the chairlift bike park between Bentonville and Bella Vista, Arkansas: a trail map, every level from easy to expert, what to bring and how to ride there.",
       "updated": "2027-01-01",
       "view": "OZ Trails Bike Park",
-      "lede": "OZ Trails Bike Park is the first lift-served bike park in Arkansas. A chairlift carries you and your bike to the top, and more than 20 miles of trail bring you back down. It opened in June 2026 on the highway between Bentonville and Bella Vista.",
+      "lede": "OZ Trails Bike Park is the first lift-served bike park in Arkansas. Take the chairlift or pedal to the top, and more than 20 miles of trail bring you back down. It opened in June 2026 on the highway between Bentonville and Bella Vista.",
       "starts": [
-        { "n": "Park entrance", "at": [-2724, 7376], "text": "2726 Bella Vista Way, Bella Vista. Parking is free beside OZ Trails HQ, where you pick up your lift card." }
+        { "n": "Park entrance", "at": [-2724, 7376], "text": "2726 Bella Vista Way, Bella Vista. Parking is free beside OZ Trails HQ, where you pick up a lift card if you want one." }
       ],
       "startsNote": "No car? The Razorback Greenway runs past the park, so you can ride there from Bentonville.",
       "trails": [
@@ -257,9 +258,10 @@
           ]
         },
         {
-          "h": "Lift tickets and hours",
+          "h": "Do you need a lift pass?",
           "p": [
-            "The lift needs a pass, and it does not run every day. As of January 2027 it is closed on Tuesdays and Wednesdays, and on Mondays too from January 25. Check [today's hours and passes](https://oztrailsbikepark.com/) before you go, and the park's [visitor guide](https://oztrailsbikepark.com/know-before-you-go) for the full rules."
+            "No. You can pedal up and ride down without one: a climbing trail of about a mile goes from the bottom to the top of the lift. The pass is only for riding the chairlift.",
+            "The lift does not run every day. As of January 2027 it is closed on Tuesdays and Wednesdays, and on Mondays too from January 25. Check [today's hours and passes](https://oztrailsbikepark.com/) before you go, and the park's [visitor guide](https://oztrailsbikepark.com/know-before-you-go) for the full rules."
           ]
         },
         {
