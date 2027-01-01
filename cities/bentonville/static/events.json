@@ -1,0 +1,46 @@
+{
+  "_about": [
+    "Group rides and bike events for 'Find rides and events'. Our own words and plain facts (day, time, place), each linked to whoever runs it. No map bake is needed: edit, reload, commit, deploy.",
+    "rides happen every week. day: mon to sun. time: 24-hour, left out when we do not know it (the card then says to ask). months: [first, last] month it runs, left out when it runs all year.",
+    "events have dates. from and to: YYYY-MM-DD; an event leaves the map the day after it ends.",
+    "lat and lon: where to meet. Left out when the start moves or is not known: it is then in the list but not on the map.",
+    "trail: a trail named as on the map, lit up when the ride is picked. url: the organizer's page. checked: when someone last checked the facts, shown on the card.",
+    "hold: true keeps an entry off the site until it is confirmed; why says what is missing.",
+    "grounds: a festival drawn in 3D (web/src/live/fest.ts), in metres east and south of the town square. It is a picture in the spirit of the event, not a plan of it."
+  ],
+  "rides": [
+    { "id": "social", "n": "Social bike ride", "by": "Bentonville Social Bike Ride", "day": "mon", "time": "18:30", "months": [4, 10], "level": "Easy", "what": "About 10 miles on the greenway, with a new theme each week.", "where": "Archie's Sandwichery", "lat": 36.375276, "lon": -94.220991, "url": "https://www.instagram.com/socialridebentonville/", "checked": "2027-01-01" },
+    { "id": "joes", "n": "Bike Shop Joe's social ride", "by": "Bike Shop Joe's", "day": "wed", "level": "Intermediate", "what": "Gravel, 12 to 20 miles at about 12 mph, with a ride leader and a sweep.", "where": "Bike Shop Joe's", "ask": "Ask the shop for the time and the start.", "lat": 36.386568, "lon": -94.183972, "url": "https://www.facebook.com/bikeshopjoes", "checked": "2027-01-01" },
+    { "id": "fast", "n": "FAST group ride", "by": "Friends of Arkansas Singletrack", "day": "wed", "time": "18:00", "level": "All levels", "what": "Mountain bike ride on singletrack, split into groups by ability.", "ask": "The start moves from week to week: check with FAST.", "url": "https://www.facebook.com/fasttrails", "checked": "2027-01-01" },
+    { "id": "tired", "n": "Tire'd but Inspired", "by": "Vittoria", "day": "thu", "time": "17:36", "level": "Intermediate", "what": "Gravel, 20 to 25 miles at about 10 mph. No one gets dropped. Ends at the Rapha clubhouse.", "where": "Scott Adventure Lab, South Main Street", "lat": 36.3703434, "lon": -94.2086429, "url": "https://www.visitbentonville.com/listing/scott-adventure-lab-nwa/3736/", "checked": "2027-01-01" },
+    { "id": "warmup", "n": "Weekend Warm Up", "by": "OZ Cycling Tours and the Bentonville Area Chamber", "day": "fri", "time": "15:00", "level": "Intermediate", "what": "Mountain bike, gravel or greenway, a different one each week. No one gets dropped.", "where": "The chamber of commerce parking lot", "ask": "Seasonal: check the chamber's calendar before you go.", "url": "https://bentonvillearea.com/", "checked": "2027-01-01" },
+    { "id": "trackstand", "n": "Trackstand shop ride", "by": "Trackstand Cyclery and Tavern", "day": "fri", "time": "18:00", "level": "Easy", "what": "Casual mountain bike ride on Esther's Loop at Coler, about 10 miles at 7 mph.", "where": "Trackstand, 1400 SW Susana Street", "lat": 36.3568476, "lon": -94.231652, "trail": "Esther's Loop", "url": "https://www.trackstandcyclery.com/", "checked": "2027-01-01" }
+  ],
+  "events": [
+    { "id": "femmes", "n": "Femmes Gravel 100", "from": "2027-05-08", "what": "A 100-mile gravel ride that ends a training program running from February.", "where": "The Meteor, SE D Street", "ask": "A race calendar gives this day and place; the organizer's page so far says May. Check before you plan.", "lat": 36.3681462, "lon": -94.2040287, "url": "https://www.femmesgravel.com/", "checked": "2027-01-01" },
+    { "id": "ruleofthree", "n": "Rule of Three", "from": "2027-05-14", "what": "A race on road, gravel and singletrack.", "url": "https://ruleofthree.bike/", "checked": "2027-01-01", "hold": true, "why": "Race calendars say May 14, 2027, a Friday; the organizer's page had no 2027 date." },
+    { "id": "bikefest", "n": "Bentonville Bike Fest", "from": "2027-09-24", "to": "2027-09-26", "what": "Dirt jump shows, a pump track, bikes to try, vendors and music.", "where": "Festival grounds, 1770 SW 2nd Street", "ask": "Drawn in the spirit of the festival, not to plan.", "lat": 36.370040, "lon": -94.234280, "up": 27, "url": "https://bentonvillebikefest.com/", "checked": "2027-01-01", "grounds": "bikefest", "view": { "x": -2322, "z": 378, "dist": 900, "az": 318, "tilt": 42 } },
+    { "id": "littlesugar", "n": "Little Sugar MTB", "from": "2027-10-10", "what": "Mountain bike races of 100, 50 and 20 km, from Coler north into Bella Vista.", "where": "Coler Mountain Bike Preserve", "ask": "The pin is at Coler's south gateway. See the race page for the exact start.", "lat": 36.3766, "lon": -94.2366, "url": "https://www.bigsugarclassic.com/mtb/", "checked": "2027-01-01" },
+    { "id": "bigsugar", "n": "Big Sugar Gravel", "from": "2027-10-16", "what": "Gravel races of 100, 50 and 25 miles through the Ozarks.", "where": "The Momentary", "lat": 36.366598, "lon": -94.202582, "url": "https://www.bigsugarclassic.com/gravel", "checked": "2027-01-01" }
+  ],
+  "grounds": {
+    "bikefest": {
+      "edge": [[-2427, 221], [-2398, 214], [-2332, 259], [-2236, 286], [-2230, 440], [-2227, 541], [-2304, 543], [-2324, 480], [-2340, 440], [-2341, 385], [-2347, 368], [-2364, 358], [-2398, 349], [-2424, 336]],
+      "rows": [
+        { "a": [-2370, 272], "b": [-2372.8, 352], "step": 5.4, "off": 3.75, "size": 2.9 },
+        { "a": [-2380.6, 271], "b": [-2383.8, 350], "step": 5.4, "off": 3.75, "size": 2.9 },
+        { "a": [-2390.9, 270.5], "b": [-2394.6, 347], "step": 5.4, "off": 3.75, "size": 2.9 },
+        { "a": [-2402.2, 270], "b": [-2405.6, 343], "step": 5.4, "off": 3.75, "size": 2.9 },
+        { "a": [-2411.3, 246], "b": [-2416.3, 336], "step": 5.4, "off": 3.75, "size": 2.9 },
+        { "a": [-2393, 234.5], "b": [-2339, 270], "step": 8, "off": 5.2, "size": 5.4 }
+      ],
+      "tents": [[-2275, 408, 5.2], [-2275, 418, 7.5], [-2275, 428, 5.2], [-2275, 442, 5.2], [-2275, 452, 7.5], [-2275, 462, 5.2], [-2275, 478, 5.2]],
+      "marquees": [{ "at": [-2247, 423], "w": 19, "l": 30, "peaks": 2, "color": 0 }, { "at": [-2247, 464], "w": 19, "l": 38, "peaks": 3, "color": 2 }],
+      "stage": [-2262, 527],
+      "wheel": [-2286, 284],
+      "jumps": { "from": [-2312.2, 312], "to": [-2303, 514], "n": 4 },
+      "pump": { "at": [-2268, 347], "rx": 17, "rz": 27 },
+      "crowd": [[-2282, 500, 38, 14, 70], [-2298, 350, 7, 130, 55], [-2268, 404, 8, 85, 50]]
+    }
+  }
+}

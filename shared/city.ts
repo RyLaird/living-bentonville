@@ -140,8 +140,8 @@ export interface City {
   layers?: { hide?: string[]; on?: string[]; off?: string[]; groups?: Record<string, string>; views?: Record<string, string> };
   /**
    * "I want to...": ways in by intent, shown as a list on the map. Each id is one the engine knows (weather: a riding
-   * weather outlook; trails: find a trail; eat: eat and drink; see: see the city's places; rent: rent a bike); `later`
-   * shows it, not yet open.
+   * weather outlook; trails: find a trail; events: group rides and bike events, from the city's static/events.json; eat: eat and
+   * drink; see: see the city's places; rent: rent a bike); `later` shows it, not yet open.
    */
   explore?: { id: string; label: string; later?: boolean }[];
   /**
