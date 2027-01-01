@@ -141,17 +141,19 @@ export function shapeOf(G: Grounds, h: (x: number, z: number) => number) {
 }
 
 const VERT = 'attribute vec3 col; attribute float glow; varying vec3 vC,vW,vN; varying float vG; void main(){ vC=col; vG=glow; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }';
-const FRAG = COMMON_FRAG + 'varying vec3 vC,vW,vN; varying float vG; void main(){ REFLCLIP\n vec3 N=normalize(vN); if(dot(N,cameraPosition-vW)<0.) N=-N; vec3 c=lit(vC,N,vW,1.)+vC*vec3(1.,.8,.5)*vG*uLamps; gl_FragColor=vec4(fog(c,vW,cameraPosition),1.); }';
+const FRAG = COMMON_FRAG + 'uniform float uQuiet; varying vec3 vC,vW,vN; varying float vG; void main(){ REFLCLIP\n vec3 N=normalize(vN); if(dot(N,cameraPosition-vW)<0.) N=-N; vec3 k=mix(vC,vec3(dot(vC,vec3(.3,.6,.1)))*.7+vec3(.13,.11,.06),uQuiet*.45); vec3 c=lit(k,N,vW,1.)+k*vec3(1.,.8,.5)*vG*uLamps*(1.-.6*uQuiet); gl_FragColor=vec4(fog(c,vW,cameraPosition),1.); }';
 const PLAIN = 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }';
 export class Fest {
-  private group: THREE.Group; private body: THREE.Mesh;
+  private group: THREE.Group; private body: THREE.Mesh; private quiet = { value: 1 };
   constructor(scene: THREE.Scene, casters: THREE.Object3D[], readonly grounds: Grounds, h: (x: number, z: number) => number) {
     const d = shapeOf(grounds, h), F = (a: number[], n: number) => new THREE.BufferAttribute(new Float32Array(a), n), g = new THREE.BufferGeometry().setAttribute('position', F(d.position, 3)).setAttribute('normal', F(d.normal, 3)).setAttribute('col', F(d.color, 3)).setAttribute('glow', F(d.glow, 1)), e = new THREE.BufferGeometry().setAttribute('position', F(d.ground, 3));
-    this.body = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); this.body.userData.depth = new THREE.ShaderMaterial({ vertexShader: PLAIN, fragmentShader: 'void main(){}', side: THREE.DoubleSide }); this.body.renderOrder = 9; g.computeBoundingSphere();
-    const floor = new THREE.Mesh(e, new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: COMMON_FRAG + 'varying vec3 vW; void main(){ vec3 c=lit(vec3(.69,.43,.1),vec3(0.,1.,0.),vW,1.); gl_FragColor=vec4(fog(c,vW,cameraPosition),.3); }', transparent: true, depthWrite: false })); floor.renderOrder = 9; e.computeBoundingSphere();
+    this.body = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uQuiet: this.quiet }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); this.body.userData.depth = new THREE.ShaderMaterial({ vertexShader: PLAIN, fragmentShader: 'void main(){}', side: THREE.DoubleSide }); this.body.renderOrder = 9; g.computeBoundingSphere();
+    const floor = new THREE.Mesh(e, new THREE.ShaderMaterial({ uniforms: { ...U, uQuiet: this.quiet }, vertexShader: 'varying vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: COMMON_FRAG + 'uniform float uQuiet; varying vec3 vW; void main(){ vec3 c=lit(vec3(.69,.43,.1),vec3(0.,1.,0.),vW,1.); gl_FragColor=vec4(fog(c,vW,cameraPosition),.3-.14*uQuiet); }', transparent: true, depthWrite: false })); floor.renderOrder = 9; e.computeBoundingSphere();
     this.group = new THREE.Group(); this.group.add(floor, this.body); scene.add(this.group); this.group.updateMatrixWorld(true); casters.push(this.body);
   }
   /** returns whether anything changed */
   show(on: boolean) { const was = this.group.visible; this.group.visible = this.body.visible = on; return was !== on; }
+  /** eases between full colour and the softer look it has while nobody asked about it */
+  frame(dt: number, quiet: boolean) { const q = this.quiet, to = quiet ? 1 : 0; q.value += (to - q.value) * (1 - Math.exp(-dt * 4)); }
   has(x: number, z: number) { return this.group.visible && inside(this.grounds.edge, x, z); }
 }

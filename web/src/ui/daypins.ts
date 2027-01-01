@@ -8,13 +8,12 @@ import type { Item } from '../live/agenda.ts';
 export class DayPins {
   el = h('div', { class: 'daypins', hidden: true }); private pins: { e: HTMLButtonElement; id: string; x: number; z: number; up: number }[] = []; private v = new THREE.Vector3(); private edge = 0; private seen = 0;
   constructor(private en: Engine, private open: (id: string) => void) { this.el.addEventListener('wheel', (e) => { e.preventDefault(); en.canvas.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false }); }
-  show(items: Item[] | null) {
-    this.el.hidden = !items; this.pins = (items ?? []).flatMap((it) => { const r = it.r; if (it.rest || r.lat == null || r.lon == null) return []; const e = h('button', { class: `dp${it.kind === 'event' ? ' big' : ''}${it.today ? ' now' : ''}`, 'aria-label': `${r.n}, ${it.tag.join(' ')}`, onclick: () => this.open(it.id) }, h('span', { class: 'pg' }, ...it.tag.map((t) => h('b', {}, t))), h('span', { class: 'nm' }, r.n, it.today ? h('small', {}, 'Today') : null)); return [{ e, id: it.id, x: toX(r.lon), z: toZ(r.lat), up: r.up ?? 0 }]; });
+  /** `quiet`: smaller and fainter, the name only when pointed at, for what stands on the map at all times. */
+  show(items: Item[], quiet = false) {
+    this.el.hidden = !items.length; this.el.classList.toggle('quiet', quiet); this.pins = items.flatMap((it) => { const r = it.r; if (it.rest || r.lat == null || r.lon == null) return []; const e = h('button', { class: `dp${it.kind === 'event' ? ' big' : ''}${it.today ? ' now' : ''}`, 'aria-label': `${r.n}, ${it.tag.join(' ')}`, onclick: () => this.open(it.id) }, h('span', { class: 'pg' }, ...it.tag.map((t) => h('b', {}, t))), h('span', { class: 'nm' }, r.n, it.today ? h('small', {}, 'Today') : null)); return [{ e, id: it.id, x: toX(r.lon), z: toZ(r.lat), up: r.up ?? 0 }]; });
     this.el.replaceChildren(...this.pins.map((p) => p.e)); this.frame();
   }
   light(id: string | null) { for (const p of this.pins) p.e.classList.toggle('lit', p.id === id); }
-  /** where the pins stand, for fitting them in view */
-  spots() { return this.pins.map((p) => ({ x: p.x, north: -p.z })); }
   frame() {
     if (this.el.hidden) return; const c = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight, v = this.v, now = performance.now();
     // names stay clear of an open card at the side
