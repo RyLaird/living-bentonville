@@ -6,6 +6,14 @@ set -e
 cd "$(dirname "$0")/.."; . tools/city.sh; H=$1; P=${2:-tunnel}; D=${DIR:-/opt/living-$CITY}; [ -n "$H" ] || { sed -n '2,4p' "$0"; exit 1; }
 . "$CITY_DIR/tiles.env"; PROFILE=$([ "$P" = none ] || echo "--profile $P")
 [ -z "$(git status --porcelain)" ] || echo "note: uncommitted changes are not deployed"
+# One connection, opened with a few tries and then shared by every step: a small server on the open internet drops some new
+# ones when bots crowd its SSH port, and this script would otherwise open a dozen.
+M=$(mktemp -d /tmp/push.XXXXXX); S=$M/s; trap 'command ssh -o ControlPath="$S" -O exit "$H" 2>/dev/null || true; rm -rf "$M"' EXIT
+trap 'exit 1' INT TERM
+n=1; until command ssh -MNf -o ControlPath="$S" -o ConnectTimeout=15 -o ServerAliveInterval=15 "$H"; do
+  [ $n -lt 6 ] || { echo "could not reach $H after $n tries"; exit 1; }; echo "no connection, trying again in $((n*5)) seconds"; sleep $((n*5)); n=$((n+1))
+done
+ssh() { command ssh -o ControlPath="$S" "$@"; }; scp() { command scp -o ControlPath="$S" "$@"; }; export RSYNC_RSH="ssh -o ControlPath=$S"
 git archive HEAD | ssh "$H" "mkdir -p $D && tar -xf - -C $D"
 # The archive adds and replaces files but removes none. A feed that has moved would stay in its old place and be built
 # into the image, so take away every file git has held that this commit does not. The server's own files are never listed.
