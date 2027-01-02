@@ -89,7 +89,7 @@ void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNa
 const dayLine = new DayLine(en.top, (x, z) => en.city.height(x, z));
 // rides and events: calendar pins while that card is open, and a festival's grounds in 3D, there all the time but quieter when it is closed
 const dayPins = new DayPins(en, (id) => app.openAgenda(id)); document.body.insertBefore(dayPins.el, document.getElementById('ui')); en.onFrame.push(() => dayPins.frame());
-let fest: Fest | null = null, festOf = '', festWanted = '', festQuiet = true, agendaOpen = false; en.onFrame.push((dt) => fest?.frame(dt, festQuiet));
+let fest: Fest | null = null, festOf = '', festWanted = '', festQuiet = true, agendaOpen = false; en.onFrame.push((dt) => fest?.frame(dt, festQuiet, en.mpp, en.rig.focus.x, en.rig.focus.z, clock.lightHour(), weather.rain));
 const showFest = async (id: string) => { festWanted = id; if (!id) { fest?.show(false); return; } const g = app.agendaFile?.grounds?.[app.agendaFile.events?.find((e) => e.id === id)?.grounds ?? '']; if (!g) return; if (!fest) { const { Fest } = await import('./live/fest.ts'); fest ??= new Fest(en.scene, en.casters, g, (x, z) => en.city.height(x, z)); } festOf = id; fest.show(!!festWanted); };
 // the town square: a fountain and people about it, loaded once someone comes near
 if (CITY.square) addLayer({ id: 'people', name: 'People downtown', group: 'Moving', on: true, icon: 'flag', color: '#c4512d', far: 99, note: 'simulated' });

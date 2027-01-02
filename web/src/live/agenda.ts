@@ -7,7 +7,8 @@ export interface BikeEvent extends Entry { from: string; to?: string; grounds?: 
 export interface Grounds {
   edge: Spot2[]; rows?: { a: Spot2; b: Spot2; step: number; off: number; size: number }[]; tents?: [number, number, number][];
   marquees?: { at: Spot2; w: number; l: number; peaks: number; color: number }[]; stage?: Spot2; wheel?: Spot2; jumps?: { from: Spot2; to: Spot2; n: number }; pump?: { at: Spot2; rx: number; rz: number };
-  /** people: corner x, z, width, depth, how many */ crowd?: [number, number, number, number, number][];
+  /** people standing: corner x, z, width, depth, how many, and the bearing they face (any way without one) */ crowd?: [x: number, z: number, w: number, d: number, n: number, facing?: number][];
+  /** people strolling and riding about, as on a town square (city.json `square`) */ walkers?: number; walks?: { busy?: number; paths: Spot2[][] }[]; riders?: number; rides?: { busy?: number; paths: Spot2[][] }[];
 }
 export interface AgendaFile { rides?: GroupRide[]; events?: BikeEvent[]; grounds?: Record<string, Grounds> }
 /** A ride or event as shown: `tag` is what its pin says, `today` whether it is on today. */
