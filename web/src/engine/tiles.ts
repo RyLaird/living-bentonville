@@ -72,6 +72,11 @@ export class City {
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
     return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + m.gw] * (1 - a) + H[o + m.gw + 1] * a) * b;
   }
+  /** The ground as the near mesh draws it, each cell two flat triangles (ground() in tools/bake/bake.py): for things that stand on it up close. */
+  surface(x: number, z: number): number {
+    const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i, p = o + m.gw;
+    return a + b <= 1 ? H[o] + a * (H[o + 1] - H[o]) + b * (H[p] - H[o]) : H[p + 1] + (1 - a) * (H[p] - H[p + 1]) + (1 - b) * (H[o + 1] - H[p + 1]);
+  }
   waterInView = true; private shoreData: Uint8Array | null = null; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {

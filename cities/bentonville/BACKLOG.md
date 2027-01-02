@@ -177,6 +177,13 @@ the map; OZ is for checking until its use is agreed.
   - [ ] Check on a real phone (Ryan): taps on trails and pins, the sheet's handle, the ride bar, landscape
 - [ ] Open-Meteo's free tier is non-commercial: a paid plan if the site ever sells or shows ads
 
+## Downtown square
+
+- [x] A running fountain on the square and people walking the paths and sidewalks about it (`square` in `city.json`, `web/src/live/square.ts`, `stroll.ts`), busier at
+      midday and in the evening, fewer at night and in rain; off with "People downtown" under Layers
+- [ ] Match the fountain's shape to the real one, from a photo
+- [ ] People on the crosswalks: needs the simulated cars to stop for them
+
 ## Names on the map
 
 - [x] Trail system labels at mid zoom, from the merged systems (names tidied in `systems.json` → `labels`)
