@@ -17,6 +17,7 @@ export interface Square {
   fountain?: { lat: number; lon: number; /** outer radius of the basin */ r: number; /** outer radius of the paving round it */ paved?: number; /** benches: compass bearing from the fountain and metres from its middle */ benches?: [bearing: number, far: number][] };
   /** how many parties are out at the busiest hour */
   walkers: number;
+  /** people riding bikes at the busiest hour, and the paths they ride: as `walks`, and best kept clear of the fountain */ riders?: number; rides?: { busy?: number; paths: [x: number, z: number][][] }[];
   /** footpaths by block. Blocks do not join across a street, so nobody walks out in front of the cars. `busy`: how crowded against the rest (1) */
   walks: { busy?: number; paths: [x: number, z: number][][] }[];
 }
@@ -222,7 +223,7 @@ export function check(c: any, id: string): City {
   for (const [n, , a] of c.places ?? []) if (a !== undefined && typeof a?.trails !== 'string' && (!['x', 'z', 'r'].every((k) => typeof a?.[k] === 'number') || !strs(a.names))) bad(`the area of "${n}" in "places" needs x, z and r (and perhaps "names"), or "trails"`);
   if (c.feeds !== undefined && !strs(c.feeds?.off)) bad('"feeds.off" is a list of adapter ids');
   const q = c.square;
-  if (q !== undefined && (!num(q?.walkers, 0, 400) || !Array.isArray(q.walks) || !q.walks.every((w: any) => Array.isArray(w?.paths) && w.paths.every((p: any) => Array.isArray(p) && p.length > 1 && p.every((v: any) => num(v?.[0], -1e5, 1e5) && num(v?.[1], -1e5, 1e5)))))) bad('"square" needs walkers (a number) and walks, each with paths of two or more [x, z] points');
+  if (q !== undefined && (!num(q?.walkers, 0, 400) || !Array.isArray(q.walks) || (q.riders !== undefined && (!num(q.riders, 0, 100) || !Array.isArray(q.rides))) || ![...q.walks, ...(q.rides ?? [])].every((w: any) => Array.isArray(w?.paths) && w.paths.every((p: any) => Array.isArray(p) && p.length > 1 && p.every((v: any) => num(v?.[0], -1e5, 1e5) && num(v?.[1], -1e5, 1e5)))))) bad('"square" needs walkers (a number) and walks (with riders, rides too), each with paths of two or more [x, z] points');
   if (q?.fountain !== undefined && (!num(q.fountain?.lat, b.south, b.north) || !num(q.fountain?.lon, b.west, b.east) || !num(q.fountain?.r, 1, 30))) bad('"square.fountain" needs lat and lon inside "bounds" and r, its radius in metres');
   return c as City;
 }

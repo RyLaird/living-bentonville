@@ -179,7 +179,7 @@ the map; OZ is for checking until its use is agreed.
 
 ## Downtown square
 
-- [x] A running fountain on the square and people walking the paths and sidewalks about it (`square` in `city.json`, `web/src/live/square.ts`, `stroll.ts`), busier at
+- [x] A running fountain on the square and people walking the paths and sidewalks about it, some with dogs, and a few riding bikes (`square` in `city.json`, `web/src/live/square.ts`, `stroll.ts`), busier at
       midday and in the evening, fewer at night and in rain; off with "People downtown" under Layers
 - [ ] Match the fountain's shape to the real one, from a photo
 - [ ] People on the crosswalks: needs the simulated cars to stop for them

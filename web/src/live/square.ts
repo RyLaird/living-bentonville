@@ -6,8 +6,8 @@ import type { Square } from '../../../shared/city.ts';
 import { Stroll, crowd } from './stroll.ts';
 
 /**
- * The town square (city.json `square`): a running fountain in a ring of paving, people sitting by it, and people walking
- * the paths and sidewalks about (stroll.ts says who goes where). Everyone is drawn a little larger than life, more so from
+ * The town square (city.json `square`): a running fountain in a ring of paving, people sitting by it, people walking
+ * the paths and sidewalks about and a few riding through (stroll.ts says who goes where). Everyone is drawn a little larger than life, more so from
  * far off, so the square reads as the busy place it is. The fountain is in the spirit of one, not a model of the real one.
  */
 type V = [number, number, number];
@@ -39,21 +39,29 @@ function dog() {
   const b = new Body().add(cyl(0.13, 0.11, 0.56), 0, 2, [0, 0.42, 0], [1, 1, 1], Math.PI / 2).add(ball(0.12), 0, 2, [0, 0.62, 0.36]).add(cyl(0.045, 0.06, 0.16, 6), 0, 2, [0, 0.59, 0.49], [1, 1, 1], Math.PI / 2).add(cyl(0.07, 0.09, 0.22, 6), 0, 0, [0, 0.52, 0.28], [1, 1, 1], 0.6).rod([0, 0.48, -0.26], [0, 0.72, -0.42], 0.028, 0, 2);
   for (const s of [-1, 1]) b.rod([s * 0.06, 0.64, 0.33], [s * 0.11, 0.76, 0.31], 0.03, 0, 3); [[-0.075, 0.2, 7], [0.075, 0.2, 8], [-0.075, -0.2, 8], [0.075, -0.2, 7]].forEach(([x, z, p]) => b.rod([x, 0.4, z], [x, 0, z], 0.035, p, 2)); return b;
 }
-function bike() {
+/** a bike being ridden. Legs are unit rods the shader sets between hip, knee and turning pedal (parts 9/10 thighs, 11/12 shins, 13/14 shoes) */
+function rider() {
   const b = new Body(); for (const z of [-0.54, 0.54]) { const t = new THREE.TorusGeometry(0.34, 0.035, 5, 16); t.rotateY(Math.PI / 2); b.add(t, 0, 4, [0, 0.37, z]); }
-  for (const [p, q] of [[[-0.54, 0.37], [-0.08, 0.33]], [[-0.08, 0.33], [-0.2, 0.84]], [[-0.2, 0.84], [0.36, 0.88]], [[-0.08, 0.33], [0.38, 0.76]], [[0.34, 1], [0.54, 0.37]], [[-0.54, 0.37], [-0.2, 0.84]]]) b.rod([0, p[1], p[0]], [0, q[1], q[0]], 0.03, 0, 0);
-  return b.rod([-0.32, 1.02, 0.34], [0.32, 1.02, 0.34], 0.022, 0, 4).add(new THREE.BoxGeometry(0.11, 0.05, 0.25), 0, 4, [0, 0.92, -0.22]);
+  for (const [p, q] of [[[-0.54, 0.37], [-0.08, 0.33]], [[-0.08, 0.33], [-0.2, 0.84]], [[-0.2, 0.84], [0.36, 0.88]], [[-0.08, 0.33], [0.38, 0.76]], [[0.34, 1], [0.54, 0.37]], [[-0.54, 0.37], [-0.2, 0.84]]]) b.rod([0, p[1], p[0]], [0, q[1], q[0]], 0.03, 0, 3);
+  b.rod([-0.3, 1.02, 0.36], [0.3, 1.02, 0.36], 0.022, 0, 4).add(new THREE.BoxGeometry(0.13, 0.05, 0.26), 0, 4, [0, 0.91, -0.22]).add(ball(0.15), 0, 1, [0, 1.0, -0.2], [1.1, 0.8, 1]);
+  b.add(cyl(0.19, 0.15, 0.52), 0, 0, [0, 1.23, -0.03], [1, 1, 0.68], 0.62).add(ball(0.12), 0, 2, [0, 1.6, 0.22], [0.92, 1.1, 1]).add(cyl(0.05, 0.055, 0.14, 6), 0, 2, [0, 1.49, 0.16], [1, 1, 1], 0.4).add(ball(0.15), 0, 3, [0, 1.675, 0.2], [0.9, 0.72, 1.15]);
+  for (const s of [-1, 1]) b.rod([s * 0.2, 1.42, 0.1], [s * 0.27, 1.2, 0.2], 0.052, 0, 0).rod([s * 0.27, 1.2, 0.2], [s * 0.25, 1.04, 0.36], 0.038, 0, 2);
+  for (const i of [0, 1]) b.add(cyl(0.062, 0.085, 1, 6), 9 + i, 1, [0, 0.5, 0]).add(cyl(0.042, 0.06, 1, 6), 11 + i, 2, [0, 0.5, 0]).add(new THREE.BoxGeometry(0.09, 0.07, 0.25), 13 + i, 4, [0, 0, 0.05]); return b;
 }
 
 // iP: x, y, z, heading. iM: step, gait (0 still, 1 walking, -1 seated), size, seed
 const FIG_VERT = COMMON_VERT + /* glsl */ `attribute vec2 kind; attribute vec4 iP,iM; attribute vec3 iTop,iLegs,iSkin,iHair; varying vec3 vW,vN,vK;
 void bend(inout vec3 p,inout vec3 n,float y,float a){ float c=cos(a),s=sin(a); p.y-=y; p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c); p.y+=y; n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c); }
+// y and z along the bike; knees bend forward
+void ride(inout vec3 p,inout vec3 n,int k){ float s=(k==9||k==11||k==13)?-1.:1.,a=-iM.x+(s>0.?3.1416:0.); vec2 H=vec2(.97,-.19),F=vec2(.33,-.08)+.17*vec2(sin(a),cos(a))+vec2(.05,0.),D=F-H; float d=length(D); vec2 K=(H+F)*.5+vec2(D.y,-D.x)/d*sqrt(max(0.,.1936-d*d*.25));
+  if(k>=13){ p+=vec3(s*.11,F); return; } vec2 A=k<=10?H:K,B=k<=10?K:F,u=normalize(B-A),v=vec2(u.y,-u.x); p=vec3(s*.1+p.x,A+(B-A)*p.y+v*p.z); n=vec3(n.x,u*n.y+v*n.z); }
 void main(){ vec3 p=position,n=normal; int k=int(kind.x+.5),t=int(kind.y+.5); float go=max(iM.y,0.),sit=max(-iM.y,0.);
   float leg=(k==2||k==4||k==5||k==8)?-1.:1.,w=sin(iM.x)*leg;
   if(k==3||k==4) bend(p,n,.46,max(0.,cos(iM.x)*leg)*.75*go+sit*1.45);
   if(k>=1&&k<=4) bend(p,n,.88,-w*.5*go-sit*1.5);
   if(k==5||k==6) bend(p,n,1.4,-w*.42*go-sit*.45-.06);
-  if(k>=7) bend(p,n,.4,w*.55*go);
+  if(k==7||k==8) bend(p,n,.4,w*.55*go);
+  if(k>=9) ride(p,n,k);
   p.y+=abs(cos(iM.x))*.025*go-sit*.38; p*=iM.z;
   float c=cos(iP.w),s=sin(iP.w); vW=iP.xyz+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); vN=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);
   vK=t==0?iTop:t==1?iLegs:t==2?iSkin:t==3?iHair:vec3(.03); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
@@ -72,8 +80,9 @@ class Troop {
     const q = new THREE.InstancedBufferGeometry().setAttribute('position', F([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('iP', this.P).setAttribute('iM', this.M) as THREE.InstancedBufferGeometry;
     this.mesh = new THREE.Mesh(g, mat); this.shade = new THREE.Mesh(q, shade); this.mesh.frustumCulled = this.shade.frustumCulled = false; this.mesh.renderOrder = 10; this.shade.renderOrder = 9;
   }
-  add(x: number, y: number, z: number, head: number, step: number, gait: number, size: number, seed: number, dog = false) {
-    const i = this.n++; this.P.setXYZW(i, x, y, z, head); this.M.setXYZW(i, step, gait, size, seed); const c = [pick(SHIRTS, seed * 7.3), pick(PANTS, seed * 31.7), pick(dog ? COATS : SKIN, seed * 13.1), pick(dog ? COATS : HAIR, seed * 53.9)]; this.looks.forEach((l, k) => l.setXYZ(i, ...c[k]));
+  add(x: number, y: number, z: number, head: number, step: number, gait: number, size: number, seed: number, kind = 'adult') {
+    const dog = kind === 'dog';
+    const i = this.n++; this.P.setXYZW(i, x, y, z, head); this.M.setXYZW(i, step, gait, size, seed); const c = [pick(SHIRTS, seed * 7.3), pick(PANTS, seed * 31.7), pick(dog ? COATS : SKIN, seed * 13.1), pick(dog ? COATS : kind === 'bike' ? FRAMES : HAIR, seed * 53.9)]; this.looks.forEach((l, k) => l.setXYZ(i, ...c[k]));
   }
   flush() { for (const a of [this.P, this.M, ...this.looks]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } for (const m of [this.mesh, this.shade]) { m.geometry.instanceCount = this.n; m.visible = this.n > 0; } this.n = 0; }
 }
@@ -97,11 +106,11 @@ const lathe = (p: [number, number][], n = 48) => new THREE.LatheGeometry(p.map((
 const R0 = 5, SEAT = 1.3;
 
 export class TownSquare {
-  private group = new THREE.Group(); private folk: THREE.Group = new THREE.Group(); private stroll: Stroll; private troops: Record<'person' | 'dog' | 'bike', Troop>; private seats: { x: number; y: number; z: number; head: number; seed: number }[] = []; private stone: THREE.Mesh | null = null;
+  private group = new THREE.Group(); private folk: THREE.Group = new THREE.Group(); private stroll: Stroll; private riders: Stroll; private troops: Record<'person' | 'dog' | 'bike', Troop>; private seats: { x: number; y: number; z: number; head: number; seed: number }[] = []; private stone: THREE.Mesh | null = null;
   constructor(scene: THREE.Scene, casters: THREE.Object3D[], sq: Square, private ground: (x: number, z: number) => number) {
-    this.stroll = new Stroll(sq); if (sq.fountain) this.fountain(sq.fountain, casters);
-    const fig = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: FIG_VERT, fragmentShader: FIG_FRAG }), shade = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), all = this.stroll.parties.flatMap((p) => p.members), count = (...k: string[]) => Math.max(1, all.filter((m) => k.includes(m.kind)).length);
-    this.troops = { person: new Troop(person(), count('adult', 'child') + this.seats.length, fig, shade), dog: new Troop(dog(), count('dog'), fig, shade), bike: new Troop(bike(), count('bike'), fig, shade) };
+    this.stroll = new Stroll(sq.walkers, sq.walks); this.riders = new Stroll(sq.riders ?? 0, sq.rides ?? [], true); if (sq.fountain) this.fountain(sq.fountain, casters);
+    const fig = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: FIG_VERT, fragmentShader: FIG_FRAG }), shade = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), all = [...this.stroll.parties, ...this.riders.parties].flatMap((p) => p.members), count = (...k: string[]) => Math.max(1, all.filter((m) => k.includes(m.kind)).length);
+    this.troops = { person: new Troop(person(), count('adult', 'child') + this.seats.length, fig, shade), dog: new Troop(dog(), count('dog'), fig, shade), bike: new Troop(rider(), count('bike'), fig, shade) };
     for (const t of Object.values(this.troops)) this.folk.add(t.shade, t.mesh); scene.add(this.group, this.folk); this.group.updateMatrixWorld(true); this.folk.updateMatrixWorld(true);
   }
   private fountain(f: NonNullable<Square['fountain']>, casters: THREE.Object3D[]) {
@@ -136,10 +145,10 @@ export class TownSquare {
   frame(dt: number, mpp: number, hour: number, rain: number, on: boolean) {
     this.group.visible = mpp < 6; if (this.stone) for (const o of this.group.children) o.visible = this.group.visible; // the shadow pass asks each object, not its group
     const near = on && mpp < 2.4; this.folk.visible = near; if (!near) return;
-    const big = Math.min(2.1, Math.max(1.3, mpp * 3)), share = crowd(hour) * (1 - 0.7 * Math.min(1, rain * 2.5)) * (1 - 0.45 * U.uSnow.value), { person: P, dog: D, bike: B } = this.troops; this.stroll.step(dt, share, big / 1.3);
-    for (const p of this.stroll.parties) {
+    const big = Math.min(2.1, Math.max(1.3, mpp * 3)), share = crowd(hour) * (1 - 0.7 * Math.min(1, rain * 2.5)) * (1 - 0.45 * U.uSnow.value), { person: P, dog: D, bike: B } = this.troops; this.stroll.step(dt, share, big / 1.3); this.riders.step(dt, share, big / 1.3);
+    for (const p of [...this.stroll.parties, ...this.riders.parties]) {
       if (!p.out) continue; const s = Math.sin(p.head), c = Math.cos(p.head), keep = 0.3;
-      for (const m of p.members) { const side = (m.side + keep) * big, ahead = m.ahead * big, x = p.x - c * side + s * ahead, z = p.z + s * side + c * ahead; (m.kind === 'dog' ? D : m.kind === 'bike' ? B : P).add(x, this.ground(x, z) + 0.14, z, p.head, p.step * (m.kind === 'dog' ? 1.7 : m.kind === 'child' ? 1.35 : 1) + m.seed * 6, p.gait, m.size * big * p.out, m.seed, m.kind === 'dog'); }
+      for (const m of p.members) { const side = (m.side + keep) * big, ahead = m.ahead * big, x = p.x - c * side + s * ahead, z = p.z + s * side + c * ahead; (m.kind === 'dog' ? D : m.kind === 'bike' ? B : P).add(x, this.ground(x, z) + 0.14, z, p.head, p.step * (m.kind === 'dog' ? 1.7 : m.kind === 'child' ? 1.35 : 1) + m.seed * 6, p.gait, m.size * big * p.out, m.seed, m.kind); }
     }
     // the seat is at 0.5 of a figure's height unit: hips (0.88) come down by 0.38
     const n = Math.round(this.seats.length * share * (rain > 0.1 ? 0.2 : 1)); this.seats.forEach((q, i) => { if ((i * 7) % this.seats.length < n) P.add(q.x, q.y - 0.42 * SEAT, q.z, q.head, 0, -1, SEAT, q.seed); });
