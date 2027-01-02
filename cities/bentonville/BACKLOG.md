@@ -183,6 +183,8 @@ the map; OZ is for checking until its use is agreed.
       midday and in the evening, fewer at night and in rain; off with "People downtown" under Layers
 - [ ] Match the fountain's shape to the real one, from a photo
 - [ ] People on the crosswalks: needs the simulated cars to stop for them
+- [x] The Bentonville water tower in 3D in place of the low box the building map has there (`towers` in `city.json`, `web/src/live/tower.ts`); no bake needed
+- [ ] Match the tower's lettering and red line to a clear photo: they were seen only through branches
 
 ## Names on the map
 

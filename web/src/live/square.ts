@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
-import { treeUniforms } from '../engine/trees.ts';
+import { clearTrees } from '../engine/trees.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Square } from '../../../shared/city.ts';
 import { Stroll, crowd } from './stroll.ts';
@@ -115,14 +115,14 @@ export class TownSquare {
   }
   private fountain(f: NonNullable<Square['fountain']>, casters: THREE.Object3D[]) {
     const x = toX(f.lon), z = toZ(f.lat), k = f.r / R0, paved = f.paved ?? f.r + 3.5, y = this.ground(x, z) + 0.15, mat = (fragmentShader: string, more: object = {}, uniforms: object = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader: WORLD, fragmentShader, side: THREE.DoubleSide, ...more }), glassy = { transparent: true, depthWrite: false };
-    treeUniforms.uClear.value.set(x, z, f.r + 1.5); // no tree stands in the water
+    clearTrees(x, z, f.r + 1.5); // no tree stands in the water
     const put = (g: THREE.BufferGeometry, m: THREE.Material, order = 9) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.setScalar(k); o.renderOrder = order; this.group.add(o); return o; };
     // paving, laid on the ground ring by ring
     const P: number[] = [], RINGS = 6, N = 64, at = (i: number, j: number) => { const r = f.r * 0.9 + ((paved - f.r * 0.9) * i) / RINGS, a = (j / N) * Math.PI * 2, u = Math.cos(a) * r, v = Math.sin(a) * r; return [u, this.ground(x + u, z + v) + 0.2 - y, v]; };
     for (let i = 0; i < RINGS; i++) for (let j = 0; j < N; j++) P.push(...at(i, j), ...at(i, j + 1), ...at(i + 1, j + 1), ...at(i, j), ...at(i + 1, j + 1), ...at(i + 1, j));
     put(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)), new THREE.ShaderMaterial({ uniforms: { ...U, uRing: { value: new THREE.Vector2(f.r, paved) } }, vertexShader: 'varying vec3 vW,vN,vL; void main(){ vec4 w=modelMatrix*vec4(position,1.); vL=position; vW=w.xyz; vN=vec3(0.,1.,0.); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: PAVING, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }), 8).scale.setScalar(1);
     // basin, two bowls on a column
-    const solid = new THREE.ShaderMaterial({ vertexShader: PLAIN, fragmentShader: 'void main(){}', side: THREE.DoubleSide }), B = new Body();
+    const solid = new THREE.ShaderMaterial({ vertexShader: PLAIN, fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2 }), B = new Body();
     for (const g of [lathe([[5, -1.2], [5, 0.12], [4.85, 0.16], [4.78, 0.55], [4.95, 0.62], [5, 0.7], [4.95, 0.78], [4.3, 0.78], [4.25, 0.7], [4.25, 0.1]], 64), lathe([[1.05, 0.2], [1.05, 0.75], [0.6, 0.95], [0.42, 1.5], [0.5, 2.1], [1.2, 2.3], [2, 2.72], [2.08, 2.85], [1.95, 2.85], [1.1, 2.5], [0.38, 2.5], [0.28, 3.3], [0.34, 3.75], [0.8, 3.9], [1.14, 4.15], [1.18, 4.26], [1.06, 4.26], [0.6, 4.05], [0.18, 4.05], [0.14, 4.6], [0.01, 4.75]])]) B.add(g, 0, 0);
     this.stone = put(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)), mat(STONE, {}, { uWood: { value: 0 } })); this.stone.userData.depth = solid; casters.push(this.stone);
     const disc = (r: number, h: number) => new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2).translate(0, h, 0), pool = mat(POOL), sheet = mat(SHEET, glassy); put(disc(4.28, 0.6), pool); put(disc(1.96, 2.8), pool); put(disc(1.06, 4.22), pool);

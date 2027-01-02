@@ -383,6 +383,9 @@
       ] }
     ]
   },
+  "towers": [
+    { "about": "The Bentonville Water Tower. Height, tank and legs are measured from the 2015 USGS LiDAR survey; the place is OpenStreetMap's outline.", "lat": 36.3736750, "lon": -94.2112600, "height": 44.8, "r": 8.5, "legs": 8, "name": "Bentonville", "band": "#2b4fa3", "line": "#b8433c", "hut": [2.6, -4.6], "cut": 13 }
+  ],
   "rides": {
     "links": [
       { "n": "along the Razorback Greenway", "trail": "Razorback Greenway", "serves": ["Back 40", "Slaughter Pen"], "end": [0, 0] },

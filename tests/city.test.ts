@@ -71,6 +71,11 @@ describe('files', () => {
     expect(ok({ home: 'boston.example.org' })).toBe(false);
     expect(ok({ credit: 'no' })).toBe(false);
   });
+  it('takes water towers only inside the bounds, three at most', () => {
+    const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')), ok = (towers: unknown) => { try { check({ ...base, towers }, 'seattle'); return true; } catch { return false; } };
+    const t = { lat: (base.bounds.south + base.bounds.north) / 2, lon: (base.bounds.west + base.bounds.east) / 2, height: 40, r: 8 };
+    expect([ok([t]), ok([{ ...t, lat: 0 }]), ok([{ ...t, height: 'tall' }]), ok([t, t, t, t])]).toEqual([true, false, false, false]);
+  });
   it('takes the three kinds of seasons and no other', () => {
     const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')), ok = (seasons: unknown) => { try { check({ ...base, seasons }, 'seattle'); return true; } catch { return false; } };
     for (const s of [undefined, 'north', 'south', 'evergreen']) expect(ok(s)).toBe(true);
