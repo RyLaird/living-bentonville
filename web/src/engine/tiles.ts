@@ -72,6 +72,14 @@ export class City {
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
     return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + m.gw] * (1 - a) + H[o + m.gw + 1] * a) * b;
   }
+  /** Takes away the building inside a circle, drawn and clicked: a stand-in for something drawn there instead. One such spot. */
+  cut(x: number, z: number, r: number) { U.uCut.value.set(x, z, r); }
+  private gone(x: number, z: number) { const c = U.uCut.value; return Math.hypot(x - c.x, z - c.y) < c.z; }
+  /** The ground as the near mesh draws it, each cell two flat triangles (ground() in tools/bake/bake.py): for things that stand on it up close. */
+  surface(x: number, z: number): number {
+    const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i, p = o + m.gw;
+    return a + b <= 1 ? H[o] + a * (H[o + 1] - H[o]) + b * (H[p] - H[o]) : H[p + 1] + (1 - a) * (H[p] - H[p + 1]) + (1 - b) * (H[o + 1] - H[p + 1]);
+  }
   waterInView = true; private shoreData: Uint8Array | null = null; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {
@@ -186,7 +194,7 @@ export class City {
     for (let tx = Math.floor((a.x - a.r) / 1000); tx <= Math.floor((a.x + a.r) / 1000); tx++) for (let ty = Math.floor((-a.z - a.r) / 1000); ty <= Math.floor((-a.z + a.r) / 1000); ty++) {
       if (!this.have.b?.has(`${tx}_${ty}`)) continue; const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500);
       jobs.push(this.decode(this.url({ kind: 'b', tx, ty })).then(({ head, s }) => { const I = s.info as Int16Array; for (let k = 0; k < I.length; k += 7) {
-        const x0 = cx + I[k] / 4, z1 = cz - I[k + 1] / 4, x1 = cx + I[k + 2] / 4, z0 = cz - I[k + 3] / 4; if (Math.hypot((x0 + x1) / 2 - a.x, (z0 + z1) / 2 - a.z) > a.r) continue;
+        const x0 = cx + I[k] / 4, z1 = cz - I[k + 1] / 4, x1 = cx + I[k + 2] / 4, z0 = cz - I[k + 3] / 4; if (Math.hypot((x0 + x1) / 2 - a.x, (z0 + z1) / 2 - a.z) > a.r || this.gone((x0 + x1) / 2, (z0 + z1) / 2)) continue;
         if (names) { const n = String(head.names?.[I[k + 6]] ?? '').toLowerCase(); if (!names.some((q) => n.includes(q))) continue; } boxes.push([x0, z0, x1, z1]);
       } }).catch(() => { /* that tile stays unlit */ }));
     }
@@ -236,7 +244,7 @@ export class City {
       if (!t.info || t.state !== 2 || this.frame - t.used > 5) continue;
       const hit = new THREE.Sphere(new THREE.Vector3(t.cx, this.height(t.cx, t.cz) + 60, t.cz), 900); if (!ray.intersectsSphere(hit)) continue;
       const I = t.info; for (let k = 0; k < I.length; k += 7) {
-        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4; const big = x1 - x0 > 250 || z0 - z1 > 250 || z1 - z0 > 250; let lo = 0, hi = big ? wt : bt;
+        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4; if (this.gone((x0 + x1) / 2, (z0 + z1) / 2)) continue; const big = x1 - x0 > 250 || z0 - z1 > 250 || z1 - z0 > 250; let lo = 0, hi = big ? wt : bt;
         let a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
         if (big) { if (lo <= hi && lo < wt) { wt = lo; wide = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; } continue; }
         if (lo <= hi && lo < bt) { bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; }

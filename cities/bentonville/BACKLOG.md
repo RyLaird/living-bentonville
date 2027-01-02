@@ -70,6 +70,7 @@ the map; OZ is for checking until its use is agreed.
 - [x] **Bike events** (done: Find rides and events): weekly group rides and big events as calendar pins, Bentonville Bike Fest's
       grounds in 3D. The list is ours, in `static/events.json`: edit it and reload, no bake. Recheck it each season.
       `?date=2027-09-24` shows the map as on that day
+- [x] Bike Fest's people are the square's figures (`web/src/live/figures.ts`): a crowd on the aisles and at the jumps, and jumpers in helmets who ride the line (`jumps.ts`)
 - [ ] **Bentonville schedule**: events in town (Visit Bentonville, the city, the Momentary, Crystal Bridges), if published openly
 
 ## Weather for planning
@@ -176,6 +177,15 @@ the map; OZ is for checking until its use is agreed.
       a phone on its side keeps the card at the right; taps reach further for trails and pins, pinch zooms toward the fingers
   - [ ] Check on a real phone (Ryan): taps on trails and pins, the sheet's handle, the ride bar, landscape
 - [ ] Open-Meteo's free tier is non-commercial: a paid plan if the site ever sells or shows ads
+
+## Downtown square
+
+- [x] A running fountain on the square and people walking the paths and sidewalks about it, some with dogs, and a few riding bikes (`square` in `city.json`, `web/src/live/square.ts`, `stroll.ts`), busier at
+      midday and in the evening, fewer at night and in rain; off with "People downtown" under Layers
+- [ ] Match the fountain's shape to the real one, from a photo
+- [ ] People on the crosswalks: needs the simulated cars to stop for them
+- [x] The Bentonville water tower in 3D in place of the low box the building map has there (`towers` in `city.json`, `web/src/live/tower.ts`); no bake needed
+- [ ] Match the tower's lettering and red line to a clear photo: they were seen only through branches
 
 ## Names on the map
 

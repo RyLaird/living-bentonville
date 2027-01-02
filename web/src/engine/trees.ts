@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const V_BODY = /* glsl */ `
-attribute vec4 inst; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying float vSee; uniform float uKeep,uLeaf,uSee,uSeeR; uniform vec2 uSeeAt;
+attribute vec4 inst; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying float vSee; uniform float uKeep,uLeaf,uSee,uSeeR; uniform vec2 uSeeAt; uniform vec3 uClear[4];
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
   vec4 I=inst*32767.; float r=hh(I.xyz*.01); float H=I.w*.1; vec3 p=position; float rad=min(H*(.30+.14*r),6.4); bool con=r>.86; if(!con) rad*=mix(.84,1.,uLeaf); vR=r; vY=position.y;
@@ -13,6 +13,7 @@ void main(){
   ${'' /* the trail lens: zoomed in, trees near the middle of the view thin out (some go) and fade (the rest) */}
   vec3 base=(modelMatrix*vec4(I.xyz*.0625,1.)).xyz; vSee=uSee*(1.-smoothstep(uSeeR*.45,uSeeR,distance(base.xz,uSeeAt)));
   if(hh(I.yxz*.023)<vSee*.6) q*=0.;
+  for(int i=0;i<4;i++) if(distance(base.xz,uClear[i].xy)<uClear[i].z) q*=0.;
   vec4 w=modelMatrix*vec4(I.xyz*.0625+q,1.); vW=w.xyz; vN=normalize(vec3(p.x/max(rad*.4,.1),(position.y-.55)*1.6,p.z/max(rad*.4,.1)));
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + /* glsl */ `
@@ -38,8 +39,11 @@ void main(){
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
-/** uSee: how strongly the trail lens is on, 0 to 1; it clears trees within uSeeR metres of uSeeAt (the middle of the view). */
-export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uSee: { value: 0 }, uSeeAt: { value: new THREE.Vector2() }, uSeeR: { value: 300 } };
+/** uSee: how strongly the trail lens is on, 0 to 1; it clears trees within uSeeR metres of uSeeAt (the middle of the view). uClear: x, z and radius of each spot where no tree is drawn (clearTrees). */
+export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uSee: { value: 0 }, uSeeAt: { value: new THREE.Vector2() }, uSeeR: { value: 300 }, uClear: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } };
+let cleared = 0;
+/** Draw no tree within `r` metres of a spot where something else stands. Room for four such spots. */
+export function clearTrees(x: number, z: number, r: number) { treeUniforms.uClear.value[cleared++ % 4].set(x, z, r); }
 export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
 export const treeDepth = new THREE.ShaderMaterial({
   uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY,

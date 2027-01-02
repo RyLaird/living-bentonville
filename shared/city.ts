@@ -11,6 +11,18 @@ export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat
  */
 export type Area = { x: number; z: number; r: number; names?: string[] } | { trails: string };
 
+/** A town square brought to life (city.json `square`), in metres east and south of the city's centre. */
+export interface Square {
+  /** note on where the facts come from; not shown */ about?: string;
+  fountain?: { lat: number; lon: number; /** outer radius of the basin */ r: number; /** outer radius of the paving round it */ paved?: number; /** benches: compass bearing from the fountain and metres from its middle */ benches?: [bearing: number, far: number][] };
+  /** how many parties are out at the busiest hour */
+  walkers: number;
+  /** people riding bikes at the busiest hour, and the paths they ride: as `walks`, and best kept clear of the fountain */ riders?: number; rides?: { busy?: number; paths: [x: number, z: number][][] }[];
+  /** footpaths by block. Blocks do not join across a street, so nobody walks out in front of the cars. `busy`: how crowded against the rest (1) */
+  walks: { busy?: number; paths: [x: number, z: number][][] }[];
+}
+/** A water tower drawn in 3D where the building map has a box, or nothing (web/src/live/tower.ts). */
+export interface WaterTower { /** where the facts come from; not shown */ about?: string; lat: number; lon: number; /** to the top of the dome, metres */ height: number; /** the tank's radius */ r: number; legs?: number; /** painted round the tank */ name?: string; /** colours of the band behind the name and the line over it */ band?: string; line?: string; /** a pump house: metres east and south of the middle */ hut?: [number, number]; /** take away the building that stands within this many metres; one tower may */ cut?: number }
 export interface RideLink { n: string; trail?: string; line?: [number, number][]; near?: number; /** the names its streets and paths have on OpenStreetMap, which a ride between stops then prefers */ ways?: string[]; serves?: string[]; end?: [number, number] }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
@@ -151,6 +163,10 @@ export interface City {
    * within a kilometre of it) and `end`, where a ride along it from a far system is best finished. `notes`: a line of advice per system.
    */
   rides?: { links?: RideLink[]; notes?: Record<string, string> };
+  /** A town square brought to life: a fountain, and people walking the paths about it (drawn by web/src/live/square.ts). Adds "People downtown" to the Layers panel. */
+  square?: Square;
+  /** water towers worth seeing, at most three */
+  towers?: WaterTower[];
   /** live feeds this city does not run, as adapter ids or patterns (as DISABLE_ADAPTERS in .env, which still adds to these) */
   feeds?: { off?: string[] };
 }
@@ -210,6 +226,10 @@ export function check(c: any, id: string): City {
   if (L !== undefined && (typeof L !== 'object' || !strs(L.hide) || !strs(L.on) || !strs(L.off))) bad('"layers" holds lists of layer ids: "hide", "on", "off"');
   for (const [n, , a] of c.places ?? []) if (a !== undefined && typeof a?.trails !== 'string' && (!['x', 'z', 'r'].every((k) => typeof a?.[k] === 'number') || !strs(a.names))) bad(`the area of "${n}" in "places" needs x, z and r (and perhaps "names"), or "trails"`);
   if (c.feeds !== undefined && !strs(c.feeds?.off)) bad('"feeds.off" is a list of adapter ids');
+  if (c.towers !== undefined && (!Array.isArray(c.towers) || c.towers.length > 3 || !c.towers.every((t: any) => num(t?.lat, b.south, b.north) && num(t.lon, b.west, b.east) && num(t.height, 5, 150) && num(t.r, 1, 40)))) bad('"towers" is a list of up to three, each with lat and lon inside "bounds", height and r in metres');
+  const q = c.square;
+  if (q !== undefined && (!num(q?.walkers, 0, 400) || !Array.isArray(q.walks) || (q.riders !== undefined && (!num(q.riders, 0, 100) || !Array.isArray(q.rides))) || ![...q.walks, ...(q.rides ?? [])].every((w: any) => Array.isArray(w?.paths) && w.paths.every((p: any) => Array.isArray(p) && p.length > 1 && p.every((v: any) => num(v?.[0], -1e5, 1e5) && num(v?.[1], -1e5, 1e5)))))) bad('"square" needs walkers (a number) and walks (with riders, rides too), each with paths of two or more [x, z] points');
+  if (q?.fountain !== undefined && (!num(q.fountain?.lat, b.south, b.north) || !num(q.fountain?.lon, b.west, b.east) || !num(q.fountain?.r, 1, 30))) bad('"square.fountain" needs lat and lon inside "bounds" and r, its radius in metres');
   return c as City;
 }
 

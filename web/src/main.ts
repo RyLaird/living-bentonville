@@ -16,7 +16,7 @@ import { Weather } from './engine/weather.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
-import { LAYERS, layer, layerOfEntity } from './live/layers.ts';
+import { LAYERS, addLayer, layer, layerOfEntity } from './live/layers.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
@@ -26,6 +26,7 @@ import { CITY } from '../../shared/city.ts';
 import { loadAgenda } from './live/agenda.ts';
 import { DayPins } from './ui/daypins.ts';
 import type { Fest } from './live/fest.ts';
+import type { TownSquare } from './live/square.ts';
 /** Test switch ?month=7: show the trees and grass as in that month (1 to 12), whatever today's date. */
 // label test switches: ?streets=N shows street names out to N metres per pixel, ?trailnames=N names trails out to N
 const QS = new URLSearchParams(location.search), STREET_HI = Number(QS.get('streets')) || CITY.labels?.streetZoom || 0.75, TRAIL_HI = QS.has('trailnames') ? Number(QS.get('trailnames')) || 1.5 : CITY.labels?.trailZoom ?? 0;
@@ -88,8 +89,13 @@ void overlays.load().then((any) => { if (!any) return; overlays.sync(); systemNa
 const dayLine = new DayLine(en.top, (x, z) => en.city.height(x, z));
 // rides and events: calendar pins while that card is open, and a festival's grounds in 3D, there all the time but quieter when it is closed
 const dayPins = new DayPins(en, (id) => app.openAgenda(id)); document.body.insertBefore(dayPins.el, document.getElementById('ui')); en.onFrame.push(() => dayPins.frame());
-let fest: Fest | null = null, festOf = '', festWanted = '', festQuiet = true, agendaOpen = false; en.onFrame.push((dt) => fest?.frame(dt, festQuiet));
+let fest: Fest | null = null, festOf = '', festWanted = '', festQuiet = true, agendaOpen = false; en.onFrame.push((dt) => fest?.frame(dt, festQuiet, en.mpp, en.rig.focus.x, en.rig.focus.z, clock.lightHour(), weather.rain));
 const showFest = async (id: string) => { festWanted = id; if (!id) { fest?.show(false); return; } const g = app.agendaFile?.grounds?.[app.agendaFile.events?.find((e) => e.id === id)?.grounds ?? '']; if (!g) return; if (!fest) { const { Fest } = await import('./live/fest.ts'); fest ??= new Fest(en.scene, en.casters, g, (x, z) => en.city.height(x, z)); } festOf = id; fest.show(!!festWanted); };
+// the town square: a fountain and people about it, loaded once someone comes near
+if (CITY.square) addLayer({ id: 'people', name: 'People downtown', group: 'Moving', on: true, icon: 'flag', color: '#c4512d', far: 99, note: 'simulated' });
+let square: TownSquare | null = null, squareAsked = false; if (CITY.square) en.onFrame.push((dt) => { if (!squareAsked && en.mpp < 6) { squareAsked = true; void import('./live/square.ts').then((m) => { square = new m.TownSquare(en.scene, en.casters, CITY.square!, (x, z) => en.city.surface(x, z)); en.sDirty = true; }); } square?.frame(dt, en.mpp, clock.lightHour(), weather.rain, layer('people').on); });
+// a water tower is a landmark: seen from much farther out than the people are
+if (CITY.towers) { for (const t of CITY.towers) if (t.cut) en.city.cut(toX(t.lon), toZ(t.lat), t.cut); let asked = false; const ts: THREE.Object3D[] = []; en.onFrame.push(() => { const near = en.mpp < 14; if (near && !asked) { asked = true; void import('./live/tower.ts').then((m) => { for (const t of CITY.towers!) ts.push(new m.Tower(en.scene, en.casters, t, (x, z) => en.city.surface(x, z)).mesh); en.sDirty = true; }); } for (const t of ts) t.visible = near; }); }
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => { overlays.sync(); placeNames(); systemNames(); trailNames(); }, past, future, tours, trails, ride, places, focus: (ls, ctx) => { places.focus(ls, ctx); placeNames(); }, veil: (ids) => { places.veil(ids); placeNames(); }, agenda: (items, pick, quiet) => { dayPins.show(items, quiet); dayPins.light(pick); festQuiet = quiet; if (agendaOpen || !quiet) { places.veil(new Set(quiet ? [] : places.list.keys())); placeNames(); } agendaOpen = !quiet; void showFest(items.find((i) => i.kind === 'event' && i.r.grounds)?.id ?? ''); }, day: (ids, way) => {
   // a dealt day: its places numbered, named and joined, every other place faded
   const ps = (ids ?? []).map((i) => places.list[i]); places.number(ids ?? []); dayLine.show(way ?? ps.slice(1).map((p, k) => ({ line: [ps[k].x, ps[k].north, p.x, p.north], arc: true, color: '' }))); labels.add(ps.map((p) => ({ n: p.n, x: p.x, z: -p.north, rank: 1, cls: 'poi', lo: 0, hi: 60, dx: 18, dy: -28 })), 'day');
